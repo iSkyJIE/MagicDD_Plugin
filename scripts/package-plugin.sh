@@ -33,7 +33,7 @@ fi
 GNOIX_PATH="${GNOIX_PATH:-$HOME/workspace/Gnoix}"
 if [[ ! -d "$GNOIX_PATH" ]]; then
   echo "error: GNOIX_PATH does not exist: $GNOIX_PATH" >&2
-  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"$GNOIX_PATH\"" >&2
+  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"\$GNOIX_PATH\"" >&2
   exit 1
 fi
 if [[ ! -d "$GNOIX_PATH/GnoixPluginKit.framework" && ! -d "$GNOIX_PATH/build/GnoixPluginKit.framework" ]]; then
