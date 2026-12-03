@@ -1,82 +1,199 @@
-# MagicDD build spec — read this first
+# MagicDD build spec — read this first (v2)
 
 Target dir: `~/workspace/MagicDD_Plugin/` (create it; work ONLY there).
-Read-only references: `~/workspace/Mori-upstream/` (Mori source), `~/workspace/Gnoix_Plugin/` (proven template — copy patterns, NOT yt-dlp code).
-Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the two reference dirs.
+Read-only references: `~/workspace/Mori-upstream/` (Mori source), `~/workspace/Gnoix_Plugin/` (proven template — copy patterns, NOT yt-dlp code), `~/workspace/capacitor-src/` (Capacitor iOS 7.6.8 source, already downloaded).
+Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the reference dirs.
 
 ## Identity (exact)
 - Display name: 魔力 (English: MagicDD)
 - manifest id: `com.gnoix.plugin.magicdd`, version `4.7.0`, apiVersion `1`, entryClass `MagicDDPluginEntry`, binaryPath `MagicDDPlugin.framework/MagicDDPlugin`, author `iSkyJIE`, updateURL `https://api.github.com/repos/iSkyJIE/MagicDD_Plugin/releases/latest`
 - Module descriptor: title 魔力, icon `arrow.down.circle`, order 10, capability `.largeCache`
-- License: GPL-3.0-or-later. Copy LICENSE verbatim from `~/workspace/Mori-upstream/LICENSE`. README must credit coflyn/Mori (https://github.com/coflyn/Mori) and state the plugin is a derivative with distinct branding 魔力/MagicDD.
+- License: GPL-3.0-or-later. Copy LICENSE verbatim from `~/workspace/Mori-upstream/LICENSE`. README must credit coflyn/Mori (https://github.com/coflyn/Mori) and state the plugin is a derivative.
 
-## Verified Mori engine facts (checked against the clone 2026-12-03)
-- `public/js/scrapers/bundle.js` (91,256 bytes, sha256 to verify at build time) defines `var __MoriCoreScrapers` (IIFE). Exported: scrapeTikTok, scrapeYouTube, scrapeInstagram, scrapeTwitter, scrapeSpotify, scrapeBilibili, scrapePixiv, scrapeRedNote, scrapeDouyin, scrapeThreads, scrapePinterest, scrapeAppleMusic, scrapeFacebook, scrapeBandcamp, scrapeReddit, scrapeTeraBox, scrapeSoundCloud, scrapeWeibo, setTikTokSource, setYouTubeSource, setInstagramSource, setTwitterSource, setSpotifySource, scraperFetch, createScraperResult.
-- Every scrape function takes ONE argument: the URL string. Call sites in Mori: `scrapeTikTok(url)`, `scrapeYouTube(cleanUrl)`, `scrapeDouyin(url)`, etc. All return a Promise of the envelope below.
-- Envelope: success `{status: true, result: {...}}`; failure `{status: false, message: "…", statusCode?: number}`. (`createScraperResult(ok, payload, statusCode?)`.)
-- Result: `{title: string, author: string, thumbnail: string, type: "video"|"image"|"audio", downloads: DownloadItem[], sourceUrl: string}`. All fields may be missing/empty — parse defensively.
-- DownloadItem: `{type: "MP4"|"MP3"|"PHOTO"|"IMAGE"|"VIDEO"|"720p"|… (free-form label), quality?: string, url: string, thumbnail?: string, headers?: {[k]: string} (often Referer/Cookie), isMirror?: bool}`. `url` is the direct media URL. `headers` MUST be sent with the download request when present. Dedupe by URL when listing.
-- `window.__moriDeps = {utils, urlUtils, core}` must exist BEFORE evaluating bundle.js. Verified usage inside the bundle (minified var names resolved):
-  - utils: `getUserAgent()`, `CapacitorHttp` (object, fallback only), constants `CHROME_UA`, `CHROME_DESKTOP_UA`, `SAFARI_MOBILE_UA`, functions `decodeSnapSave`, `serializeData`, `getCookiesFromHeaders`, `extractFinalUrl`, `cleanUrl`.
-  - urlUtils: ONLY `getCleanUrl(text)` (used by every scraper; it strips tracker params, normalizes shorts → watch?v=, keeps p= for bilibili, keeps surl for terabox). Implement in JS verbatim-style from `public/js/utils/urlUtils.js` + its dep `public/js/utils/shareLink.js` (`firstHttpUrl`, `parseShareText`) — copy those two small files' logic into the stub script, or load them as plain scripts (they have NO browser APIs; check: urlUtils.js uses only `URL`/`URLSearchParams`; shareLink.js must be verified the same way — if it touches document/localStorage, reimplement the two functions in the stub instead).
-  - core: imported once (`Xe`) and NEVER used (zero property accesses). Stub is `{}`.
-  - utils/index.js itself is just re-exports from plugins.js/http.js/device.js/toast.js/sound.js/media.js — do NOT load those; provide the stub functions above directly. `getUserAgent()` must return a desktop Chrome UA string (use the bundle's CHROME_UA value; find it in the bundle — it is a plain string constant). `serializeData(obj)` → URL-encoded `k=v&…` string. `getCookiesFromHeaders(headers)` → parse `set-cookie` headers into a `Cookie: a=b; c=d` string (check its exact shape in `public/js/utils/http.js` before implementing). `decodeSnapSave(s)` / `extractFinalUrl(...)` / `cleanUrl(url)` — find their definitions in utils/http.js or media.js and reimplement faithfully in the stub script.
-  - `CapacitorHttp`: provide a stub object whose `request(options)` does a fetch-equivalent via the Swift bridge (same path as MoriMainBridge) and returns `{status, headers, data, url}`. Only used when no MoriMainBridge exists, so it is a safety net.
-- `scraperFetch(options, serverName)` (inside bundle, `k`): options `{url, method?, headers?, data?, params?, responseType?, rawResponse?}`. Primary path: `window.MoriMainBridge.httpRequestAsync(JSON.stringify({url, method, headers, responseType, data?}), callbackId)` where `method` defaults GET (POST if data present), `data` is JSON-stringified if object else String(data), `params` are appended as query string. The bridge MUST call `window.__moriNativeCallbacks[callbackId](jsonString)` with JSON `{status: number, headers: {}, data: string|object, url: string}` or `{status: 0, error: "…"}`. Callback ids look like `req_<random>_<timestamp>` and a timeout wrapper exists in JS. Fallback path `d.httpRequest(...)` (sync-style, same JSON shape, returns the JSON string directly?) — implement `httpRequestAsync` and also `httpRequest` with the same semantics if cheap. If NEITHER bridge exists, scraperFetch falls back to fetch/CapacitorHttp — our bridge always exists, so this is belt-and-braces.
-- `localStorage` keys read by the bundle: `mori_request_timeout` (seconds 5–180, default 30s), `mori_header_spoofing` (default true unless "false"), `mori_bypass_ssl` ("true"), `mori_force_ipv4` ("true"), `mori_doh` ("off" default). The localStorage shim must back these with `context.preferences` (string values).
-- `document`/`navigator` are NEVER used by the bundle. `XMLHttpRequest` appears only as a header string value, never constructed. `fetch(` appears only in a fallback path. `console` may be used — provide a `console.log/warn/error` shim → context.logger.
-- YouTube goes through third-party sites (Ytmp3.gg etc.), NOT Innertube — the old YT-DLP plugin's 403 problem does not apply here.
+## v2 direction (decided 2026-12-03 — do not re-litigate)
+- v1 (SwiftUI re-drawn minimal UI) was rejected by the user: it looked
+  nothing like Mori ("小孩子玩泥沙的东西"). v1 files are DELETED.
+- v2: the plugin is a thin native shell hosting Mori's REAL web app
+  (`public/`, 3.9 MB, plain HTML/CSS/JS, `index.html` loads one module
+  script `js/app.js`, `capacitor.js` injected by the native runtime) on
+  the REAL Capacitor iOS 7.6.8 bridge. Interface and features ARE Mori.
+- The web UI keeps Mori's own wordmark/strings (identical UI is the
+  requirement); only the Gnoix module title is 魔力. No rebranding of
+  the web app.
+- v2 matches Mori on **iOS**: Android-only features (background download
+  service, MoriSecurity native lib, APK update) do not exist in Mori iOS
+  either and are not in scope.
 
-## MoriCore bridge contract (MoriCore.swift — exact API the UI files use)
-```swift
-public final class MoriCore {
-    public init(context: GnoixModuleContext)   // creates JSContext, injects shims, loads bundle
-    public var bundleVersion: String { get }   // e.g. "4.7.0"
-    public var bundleSource: BundleSource { get } // .bundled | .cached(version) | .updated(version)
-    public var lastUpdateCheck: Date? { get }
-    public func resolve(url: String) async throws -> ScrapeResult
-    public func checkForBundleUpdate() async -> BundleUpdateStatus // .upToDate | .updated(String) | .failed(String)
-    public func supportedPlatform(for url: String) -> MoriPlatform?
-}
-public enum BundleUpdateStatus { case upToDate, updated(String), failed(String) }
-public enum BundleSource { case bundled, cached(String), updated(String) }
-```
-- `resolve(url:)`: detect platform → call matching `__MoriCoreScrapers.scrapeX(url)` → await Promise → parse envelope. Errors: `MoriError.unsupportedPlatform`, `.scrapeFailed(String)` (the scraper's own message), `.noMedia`, `.engineNotReady(String)`.
-- Bundle loading order: (1) create JSContext; (2) `window` = global object; (3) console shim; (4) localStorage shim; (5) MoriMainBridge (httpRequestAsync/httpRequest via URLSession, timeout from mori_request_timeout); (6) `fetch` shim (same URLSession path, returns a JS Promise — implement with a JS-side Promise executor calling back into Swift via a block that resolves/rejects); (7) `__moriDeps` stub script (utils + urlUtils + core={}); (8) evaluate bundle.js text (bundled copy, else cached updated copy if valid); (9) verify `__MoriCoreScrapers` exists.
-- Dynamic update: `checkForBundleUpdate()` GETs `https://api.github.com/repos/coflyn/Mori/releases/latest`, reads `tag_name` (e.g. `v4.7.0` → `4.7.0`); if newer than current (compare numerically per component), downloads `https://raw.githubusercontent.com/coflyn/Mori/main/public/js/scrapers/bundle.js`, validates non-empty AND contains `__MoriCoreScrapers`, saves to cache dir (`context.storage` cache directory, file `bundle.js`, keep previous as `bundle.js.prev` for rollback), reloads the JSContext with it, persists version + last-check date in preferences. On ANY failure: keep current bundle, return `.failed(reason)`, never crash. Also run a check automatically on first resolve if never checked (fire-and-forget, do not block resolve). Do NOT use the user's GitHub credentials; unauthenticated GitHub API is fine (rate limit 60/hr).
-- IMPORTANT: the bridge must run JS on a dedicated serial queue; JSContext is not thread-safe. All scrape calls funnel through one serial dispatch queue / actor. Use `JSContext` + `JSValue` promises: call the scrape function, get a JSValue promise, attach `then`/`catch` via `invokeMethod("then", withArguments:)` with Swift blocks, and resume with checked continuation.
-- MoriMainBridge httpRequestAsync: Swift receives (jsonString, callbackId). Parse `{url, method, headers, responseType, data}`; perform URLSession dataTask (respect timeout); on completion call `window.__moriNativeCallbacks[callbackId]` with JSON string `{status, headers, data, url}` where `data` is the response body as string (rawResponse semantics: the bundle's parseJsonResponse handles string vs object; pass the body as a UTF-8 string; for binary, base64 is NOT expected — media bytes never go through scraperFetch, only text/JSON/HTML). On network error call back `{status: 0, error: message}`. `responseType: "arraybuffer"` — if requested, return data as string anyway (scrapers that need bytes use the direct media URL, not scraperFetch). Note the timeout: the JS side wraps the callback in its own timeout, so the Swift side just needs to always call back exactly once.
-- Headers: the bridge must send exactly the headers scraperFetch computed (it already adds UA/Referer/Accept etc.). Do NOT add extra headers except when missing (Accept */* default is fine).
+## Verified Mori facts (checked against the clone 2026-12-03)
+- `public/js/scrapers/bundle.js` (91,256 bytes, sha256 `bc8d1ce2…` at
+  2026-12-03) defines `window.__MoriCoreScrapers` (IIFE). Exported:
+  scrapeTikTok, scrapeYouTube, scrapeInstagram, scrapeTwitter,
+  scrapeSpotify, scrapeBilibili, scrapePixiv, scrapeRedNote, scrapeDouyin,
+  scrapeThreads, scrapePinterest, scrapeAppleMusic, scrapeFacebook,
+  scrapeBandcamp, scrapeReddit, scrapeTeraBox, scrapeSoundCloud,
+  scrapeWeibo, setTikTokSource, setYouTubeSource, setInstagramSource,
+  setTwitterSource, setSpotifySource, scraperFetch, createScraperResult.
+- Every scrape function takes ONE argument (URL string), returns a Promise
+  of envelope `{status: true, result}` / `{status: false, message,
+  statusCode?}`.
+- `scraperFetch` (in `public/js/scrapers/httpHelper.js`): tries
+  `window.MoriMainBridge.httpRequestAsync` first, then CapacitorHttp, then
+  fetch. Mori's iOS app does NOT define `httpRequestAsync`, so on iOS the
+  CapacitorHttp/fetch fallback is the live path — our port must match
+  (do NOT add httpRequestAsync).
+- `public/js/utils/plugins.js` is the definitive list of Capacitor plugins
+  the web app reads off `window.Capacitor.Plugins` (synced on
+  DOMContentLoaded / deviceready / 50/200/1000ms): CapacitorHttp,
+  Filesystem, Toast, Clipboard, App, Share, NativeBiometric, Media,
+  Haptics, Network. Of these, Toast / Media / StatusBar / MoriSecurity
+  have NO iOS native implementation in Mori's repo and are all guarded
+  with optional chaining — do not register anything for them.
+- YouTube goes through third-party sites (Ytmp3.gg etc.), NOT Innertube.
+- `window.MoriMainBridge` on iOS (from `ios/App/App/AppDelegate.swift`,
+  MoriBridgeManager): openSnifferBrowser, saveToCameraRoll,
+  scanMediaFile (gated on localStorage `mori_save_to_photos`). The
+  sniffer VC (MoriSnifferViewController) is in the same file, with
+  ad-domain / media-extension filters.
+- Downloads: Capacitor Filesystem `Directory.Documents` → the HOST app's
+  Documents directory (the process is Gnoix). Files land in Gnoix
+  Documents, findable in the Files app.
 
-## MagicDDCore (pure Swift, SwiftPM, Linux-safe)
-- `Sources/MagicDDCore/`: `Models.swift` (ScrapeResult, MediaItem, MoriPlatform enum with 18 cases + display names + host matchers, MoriError), `ScrapeParsing.swift` (parse envelope JSON → ScrapeResult, defensive: missing fields → defaults/empty, `downloads` items deduped by URL, keep `headers` dict), `PlatformDetection.swift` (URL → MoriPlatform? by host/path; YouTube: youtube.com/youtu.be/music.youtube.com; TikTok: tiktok.com/vt.tiktok.com/vm.tiktok.com; Instagram: instagram.com; Twitter/X: twitter.com/x.com; Spotify: open.spotify.com; Bilibili: bilibili.com/b23.tv/bilibili.tv; Pixiv: pixiv.net; RedNote: xiaohongshu.com/rednote.com/xhslink.com; Douyin: douyin.com/v.douyin.com; Threads: threads.net; Pinterest: pinterest.com/pin.it; AppleMusic: music.apple.com; Facebook: facebook.com/fb.watch; Bandcamp: *.bandcamp.com; Reddit: reddit.com; TeraBox: terabox.com/1024tera.com/mirrobox.com etc.; SoundCloud: soundcloud.com; Weibo: weibo.com), `FilenameSanitizer.swift` (like the template's: strip illegal chars, empty/underscores-only → "video", keep extension), `BundleVersion.swift` (compare "4.7.0" vs "4.8.1" numerically; parse "v4.7.0" prefix).
-- `Tests/MagicDDCoreTests/`: parsing tests with fixture JSON (write fixtures from the real shapes above), platform detection tests, sanitizer tests, version compare tests. ≥15 tests.
-- Linux rules (Swift 5.10, swift-corelibs-foundation): conditional `import FoundationNetworking`; NO `URLSession.data(for:)`/`data(from:)` async (helper `fetchData` via dataTask + withCheckedThrowingContinuation); NO `URL.appending(queryItems:)` (use URLComponents). `Package.swift` mirrors the template (swift-tools 5.9, iOS .v16, macOS .v13, library product MagicDDCore, testTarget with Fixtures resources).
+## Verified Capacitor iOS 7.6.8 facts (checked against source)
+- No Package.swift: CocoaPods only. Podfile uses
+  `use_frameworks! :linkage => :static` so Capacitor links statically
+  INTO MagicDDPlugin.framework (no nested frameworks, no rpath).
+- `CAPBridgeViewController` is open/subclassable. Override
+  `instanceDescriptor()` to return
+  `InstanceDescriptor(at: <webRoot>, configuration: <configURL>,
+  cordovaConfiguration: nil)` — public initializer
+  (`NS_SWIFT_NAME init(at:configuration:cordovaConfiguration:)`).
+  `appStartPath` nil → loads `index.html` from the web root.
+- `loadView()` is final; it creates the bridge with
+  `autoRegisterPlugins=true`, which reads `Bundle.main`'s
+  `capacitor.config.json` for a packageClassList — Bundle.main is the
+  Gnoix host (no config), so only the 4 built-ins register (Http,
+  Console, WebView, Cookies).
+- `capacitorDidLoad()` is called right after bridge creation, before the
+  page loads: register plugins there with `registerPluginInstance`
+  (NO auto-register guard, unlike `registerPluginType`), and attach
+  MoriBridgeManager there.
+- `prepareWebView()` REPLACES the configuration's userContentController
+  with the bridge delegation controller AFTER `webViewConfiguration(for:)`
+  returns — so MoriMainBridge handlers MUST be added to the live web
+  view's `configuration.userContentController` in `capacitorDidLoad()`,
+  NOT in the `webViewConfiguration(for:)` override.
+- `JSExport.exportBridgeJS` loads `native-bridge.js` via
+  `Bundle(for: Self.self)`; the Capacitor podspec declares it as a
+  resource, and with static linking CocoaPods copies pod resources into
+  the linking target (the plugin framework). `exportCordovaJS` only runs
+  if a CDVPlugin was registered — we register none, so no cordova.js
+  is needed.
+- `CapacitorPlugin` = `CAPPlugin & CAPBridgedPlugin` (typealias). A plugin
+  class MUST conform to `CAPBridgedPlugin` (declare `identifier`,
+  `jsName`, `pluginMethods`) to be registered. MediaPlugin does NOT —
+  it cannot be registered at all.
 
-## MagicDDPlugin (Xcode target only — imports GnoixPluginKit + JavaScriptCore + SwiftUI)
-- Read the template `~/workspace/Gnoix_Plugin/Sources/YTDLPPlugin/` for the exact host API usage (GnoixModuleContext services, GnoixPlayerSurfaceRegistry, LanguageManager pattern in Localization.swift, ModuleRegistry registration, descriptor). The host API names MUST be copied from the template, not invented.
-- `MagicDDPluginEntry.swift` (@objc NSObject, GnoixPluginEntryPoint, register MagicDDModule with id == manifest id).
-- `MagicDDModule.swift` (descriptor id/title/icon/order/version, capabilities [.largeCache], makeRootView → MagicDDHomeView).
-- `MagicDDHomeView.swift`: paste (manual button) → platform detect → resolve via MoriCore → result card (title/author/thumbnail) → media list (type + quality label, tap to download; play button → host web player with the media URL) → history ≤20 in preferences. Reuse the template HomeView structure.
-- `MagicDDSettingsView.swift`: filename template (text field, e.g. `%(title)s-%(id)s`), request timeout (5–180s stepper, maps to mori_request_timeout), scraper-update section (current bundle version + source, last check date, "检查爬虫更新" button with result message), about section (version 4.7.0, Mori credit link text).
-- `Localization.swift`: same pattern as template (LanguageManager.isCurrentlyEnglish() + .languageDidChange, plugin bundle). Keys used by both views; provide zh-Hans + en Localizable.strings with IDENTICAL key sets.
-- `MoriDownloader.swift`: download a MediaItem (URL + headers) via URLSession to `context.storage.dataDirectory/Downloads`, filename from template + sanitizer, progress callback (fraction), returns saved URL. Foreground only.
-- `MoriHistory.swift`: HistoryEntry Codable (url/title/platform/date), load/save in preferences JSON, max 20, same pattern as template.
-- NO `import MagicDDCore` in any plugin file: the Xcode target compiles ALL sources (core + plugin) into ONE module — core symbols are visible without import. (This is the exact bug that broke the template's run #35.)
-- Every .swift file must be listed in the target's Sources phase in project.pbxproj, and `Resources/bundle.js` in the Resources phase.
+## Registered plugins (verified per npm tarball — do NOT guess)
+| JS name | Swift class | Module (pod) | Version |
+|---|---|---|---|
+| Filesystem | FilesystemPlugin | CapacitorFilesystem | 7.1.9 |
+| Share | SharePlugin | CapacitorShare | 7.0.4 |
+| Clipboard | ClipboardPlugin | CapacitorClipboard | 7.0.4 |
+| Haptics | HapticsPlugin | CapacitorHaptics | 7.0.5 |
+| Network | NetworkPlugin (`@objc(CAPNetworkPlugin)`) | CapacitorNetwork | 7.0.4 |
+| App | AppPlugin | CapacitorApp | 7.1.2 |
+| NativeBiometric | NativeBiometricPlugin | CapgoCapacitorNativeBiometric | 7.6.0 |
+| CapacitorHttp/Cookies/Console/WebView | built-ins | Capacitor | 7.6.8 |
 
-## Project / packaging / CI (copy the template, rename)
-- `MagicDDPlugin.xcodeproj/project.pbxproj`: copy the template project, rename target/product to MagicDDPlugin / MagicDDPlugin.framework, product bundle id com.gnoix.plugin.magicdd, add bundle.js file reference + Resources build phase entry, add ALL swift files to Sources phase, keep GnoixPluginKit.framework reference (path $(GNOIX_PATH)/GnoixPluginKit.framework), INFOPLIST_FILE GnoixPlugin-Info.plist, IPHONEOS_DEPLOYMENT_TARGET 16.0, SWIFT_VERSION 5.0. Add committed shared scheme `MagicDDPlugin.xcodeproj/xcshareddata/xcschemes/MagicDDPlugin.xcscheme` modeled on the template's (same structure, target id from the copied pbxproj).
-- `GnoixPlugin-Info.plist`: copy template, replace plugin id/name/entry/version/author/description/updateURL with MagicDD values.
-- `manifest.json`: exact identity above.
-- `Resources/bundle.js`: NOT committed to the repo (91 KB minified; the repo is created through the GitHub web editor). `scripts/fetch-bundle.sh` downloads the current main-branch copy from upstream and validates it (non-empty + contains `__MoriCoreScrapers`, sha256 printed in the build log); CI runs it before packaging. Reference sha256 for main at 2026-12-03: `bc8d1ce2…` (see docs/MORI-MAPPING.md).
-- `scripts/package-plugin.sh`: adapt template script (xcodebuild -project MagicDDPlugin.xcodeproj -scheme MagicDDPlugin …; assemble build/MagicDDPlugin.gnoixplugin with framework + manifest.json; overwrite framework Info.plist with GnoixPlugin-Info.plist; ensure Resources/bundle.js ends up inside the framework in the packaged plugin; zip to build/MagicDDPlugin-4.7.0.gnoixplugin.zip).
-- `scripts/build-core-linux.sh`: copy template.
-- `.github/workflows/build.yml`: adapt template (core-linux ubuntu-24.04 + swift 5.10 build/test; plugin-ios macos-15: checkout host iSkyJIE/Gnoix, `pod install`, generated shared scheme for GnoixPluginKit, build framework, `bash scripts/package-plugin.sh` — NOT ./ — upload artifact `MagicDDPlugin-gnoixplugin`, retention 14 days). Keep ALL the CI lessons from the task brief.
-- `README.md`: zh + English. What it is, install (unzip, copy .gnoixplugin to Gnoix Documents/Plugins, restart Gnoix), credit to coflyn/Mori + GPL-3.0-or-later + distinct branding note, features kept/cut, honest limits (third-party sites break until upstream ships a new bundle.js; bundle.js is a minified black box; no login/cookies/age-gate bypass; no DRM; foreground downloads only; tools limited to the cheap HTTP ones if any were added — otherwise say tools are not included in v1).
-- `docs/MORI-MAPPING.md`: kept vs cut table, bridge design, __moriDeps stub surface with reasons, bundle sha256 + Mori version, dynamic update design, known risks.
+## MagicDDPlugin (Xcode target — imports GnoixPluginKit + Capacitor + SwiftUI)
+- Read the template `~/workspace/Gnoix_Plugin/Sources/YTDLPPlugin/` for the
+  exact host API usage (GnoixModuleContext services, ModuleRegistry
+  registration, descriptor). The host API names MUST be copied from the
+  template, not invented.
+- `MagicDDPluginEntry.swift` (@objc NSObject, GnoixPluginEntryPoint,
+  register MagicDDModule with id == manifest id). Unchanged from v1.
+- `MagicDDModule.swift` (descriptor id/title/icon/order/version,
+  capabilities [.largeCache], makeRootView → `MoriWebView`
+  UIViewControllerRepresentable hosting MoriWebViewController;
+  makeSettingsView → nil, the web app has its own settings page).
+- `MoriWebViewController.swift` (CAPBridgeViewController subclass:
+  instanceDescriptor override → framework `MoriWeb/public` +
+  `MoriWeb/capacitor.config.json`; capacitorDidLoad → registerPluginInstance
+  ×7 + MoriBridgeManager.attach).
+- `MoriBridgeManager.swift` (port of Mori's MoriBridgeManager:
+  moriNativeBridge handler + MoriMainBridge JS + saveToCameraRoll with
+  Photos add-only authorization + resolveFileURL 3-step lookup +
+  openSnifferBrowser presenting the sniffer VC; NO httpRequestAsync).
+- `MoriSnifferViewController.swift` (verbatim port from AppDelegate.swift,
+  incl. ad-domain / media-extension filters and the
+  `__moriLiveSnifferCallback` Done path).
+- NO `import MagicDDCore` in any plugin file: the Xcode target compiles ALL
+  sources (core + plugin) into ONE module — core symbols are visible
+  without import. (This is the exact bug that broke the template's run #35.)
+- Every .swift file must be listed in the target's Sources phase in
+  project.pbxproj, and the `MoriWeb` folder reference in the Resources phase.
+- MagicDDCore (pure Swift, SwiftPM, Linux-safe) is KEPT and still tested,
+  but v2's plugin no longer uses it (the web app does parsing/downloads
+  itself). Keep `Package.swift`, `Tests/`, `scripts/build-core-linux.sh`
+  and the core-linux CI job untouched.
+
+## Project / packaging / CI
+- `package.json` / `package-lock.json`: pinned `@capacitor/*` versions
+  matching Mori 4.7.0 (core 7.6.11, ios 7.6.8, app 7.1.2, clipboard
+  7.0.4, filesystem 7.1.9, haptics 7.0.5, network 7.0.4, share 7.0.4,
+  native-biometric 7.6.0). CI runs `npm ci`. No Media package (see above).
+- `Podfile`: platform :ios, '16.0'; `use_frameworks! :linkage => :static`;
+  target 'MagicDDPlugin' with Capacitor, CapacitorCordova,
+  CapacitorApp, CapacitorClipboard, CapacitorFilesystem, CapacitorHaptics,
+  CapacitorNetwork, CapacitorShare, CapgoCapacitorNativeBiometric — each
+  `:path => 'node_modules/<pkg>'` (mirror Mori's ios/App/Podfile);
+  post_install assertDeploymentTarget via
+  `node_modules/@capacitor/ios/scripts/pods_helpers`. CI runs `pod install`
+  AFTER `npm ci`; it creates MagicDDPlugin.xcworkspace and wires Pods
+  xcconfigs — do NOT pre-reference them in the pbxproj.
+- `MoriWeb/`: NOT committed (3.9 MB, ~100 files). `scripts/fetch-mori-web.sh`
+  downloads the upstream main tarball from codeload, extracts `public/` +
+  `capacitor.config.json` into `MoriWeb/`, validates index.html +
+  bundle.js (non-empty + contains `__MoriCoreScrapers`) and prints the
+  bundle sha256. CI runs it before packaging. Reference sha256 for main
+  at 2026-12-03: `bc8d1ce2…` (see docs/MORI-MAPPING.md).
+- `MagicDDPlugin.xcodeproj/project.pbxproj`: keep GnoixPluginKit.framework
+  reference (path $(GNOIX_PATH)/GnoixPluginKit.framework), INFOPLIST_FILE
+  GnoixPlugin-Info.plist, IPHONEOS_DEPLOYMENT_TARGET 16.0, SWIFT_VERSION 5.0.
+  Sources phase: 6 MagicDDCore + 5 MagicDDPlugin files. Resources phase:
+  `MoriWeb` folder reference. Frameworks phase: GnoixPluginKit +
+  WebKit (JavaScriptCore is gone with v1). Committed shared scheme
+  `MagicDDPlugin.xcscheme` unchanged.
+- `scripts/package-plugin.sh`: xcodebuild -workspace
+  MagicDDPlugin.xcworkspace -scheme MagicDDPlugin …; assemble
+  build/MagicDDPlugin.gnoixplugin with framework + manifest.json;
+  overwrite framework Info.plist with GnoixPlugin-Info.plist; verify
+  MoriWeb/public/index.html + capacitor.config.json + bundle.js +
+  native-bridge.js inside the framework (fail loudly if missing); zip to
+  build/MagicDDPlugin-4.7.0.gnoixplugin.zip.
+- `.github/workflows/build.yml`: core-linux unchanged (ubuntu-24.04 +
+  swift 5.10 build/test); plugin-ios macos-15: checkout host iSkyJIE/Gnoix,
+  `npm ci`, `pod install` (host), generated shared scheme for
+  GnoixPluginKit, build framework, `pod install` (plugin), `bash
+  scripts/fetch-mori-web.sh`, `bash scripts/package-plugin.sh` — NOT ./ —
+  upload artifact `MagicDDPlugin-gnoixplugin`, retention 14 days. Keep ALL
+  the CI lessons from v1 (ubuntu-24.04 pin, macos-15, bash not ./).
+- `.gitignore`: MoriWeb/, node_modules/, Pods/, *.xcworkspace, build/
+  are all generated and never committed.
+- `README.md`: zh + English. What it is (Mori itself in Gnoix), install
+  (unzip, copy .gnoixplugin to Gnoix Documents/Plugins, restart Gnoix),
+  credit to coflyn/Mori + GPL-3.0-or-later, honest limits (third-party
+  sites break until upstream ships a new bundle; bundle.js is a minified
+  black box; no login/cookies/age-gate bypass; no DRM; foreground
+  downloads only; downloads land in Gnoix Documents).
+- `docs/MORI-MAPPING.md`: web app contents, bridge design, registered
+  plugin table with verified class names, MoriMainBridge port notes,
+  file locations, known risks.
 
 ## Scope decisions (already made — do not re-litigate)
-- Tools: v1 ships NO toolbox (keep the plugin to resolve/download/history/settings). Note the HTTP-only tools as phase-2 candidates in the docs.
-- Batch/queue: NOT in v1 (note as phase 2).
-- No video compression / FPS / PDF / sniffer / background service / lock / bubble / share / APK update / built-in player.
+- v2 ships Mori's full web app: home, history, gallery, toolbox,
+  settings, sniffer. No native UI of our own, no separate settings view.
+- No video compression / FPS / PDF / background service / lock / bubble /
+  share / APK update beyond what Mori's iOS web app already has.
+- MagicDDCore stays as a tested-but-unused library; do not delete it
+  (its tests are the only Linux-verifiable part of the repo).
