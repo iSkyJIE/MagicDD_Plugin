@@ -1,0 +1,57 @@
+/* MagicDDPlugin — 简体中文（基础语言） */
+/* 键为语义标识；英文见 en.lproj/Localizable.strings。语言跟随系统/宿主设置，见 Localization.swift。 */
+
+"plugin.title" = "魔力";
+
+"home.urlPlaceholder" = "粘贴媒体链接…";
+"home.paste" = "粘贴";
+"home.resolve" = "解析";
+"home.resolving" = "解析中…";
+"home.hint" = "支持 TikTok、YouTube、Instagram、X、Spotify、Bilibili 等 18 个平台";
+"home.platform" = "平台";
+"home.result" = "解析结果";
+"home.media" = "可下载媒体";
+"home.mediaHint" = "点按一行开始下载；点“播放”用宿主播放器预览";
+"home.download" = "点按下载";
+"home.play" = "播放";
+"home.downloading" = "下载中…";
+"home.downloaded" = "已保存到下载目录";
+"home.mirror" = "镜像";
+"home.type.video" = "视频";
+"home.type.image" = "图片";
+"home.type.audio" = "音频";
+"home.type.unknown" = "媒体";
+"home.history" = "历史记录";
+"home.emptyHistory" = "暂无历史记录";
+"home.clearHistory" = "清空历史";
+
+"home.error.invalidURL" = "链接无效";
+"home.error.network" = "网络错误，请检查连接";
+"home.error.resolveFailed" = "解析失败";
+"home.error.unsupported" = "暂不支持该网站";
+"home.error.noMedia" = "未找到可下载的媒体";
+"home.error.engineNotReady" = "爬虫引擎未就绪";
+"home.error.scrapeFailed" = "解析失败，对方服务返回错误";
+"home.error.download" = "下载失败";
+
+"settings.title" = "魔力设置";
+"settings.filenameTemplate" = "文件名模板";
+"settings.filenameTemplateHint" = "可用 %(title)s（标题）、%(id)s（链接编号）、%(type)s（类型），例如 %(title)s-%(id)s";
+"settings.requestTimeout" = "请求超时";
+"settings.seconds" = "秒";
+"settings.scraperUpdate" = "爬虫更新";
+"settings.bundleVersion" = "爬虫版本";
+"settings.bundleSource" = "来源";
+"settings.bundleSource.bundled" = "内置";
+"settings.bundleSource.cached" = "已缓存";
+"settings.bundleSource.updated" = "已更新";
+"settings.lastCheck" = "上次检查";
+"settings.lastCheckNever" = "从未检查";
+"settings.checkUpdate" = "检查爬虫更新";
+"settings.checkingUpdate" = "正在检查…";
+"settings.updateUpToDate" = "爬虫已是最新版本";
+"settings.updateUpdated" = "爬虫已更新到新版本";
+"settings.updateFailed" = "检查更新失败";
+"settings.about" = "关于";
+"settings.version" = "版本";
+"settings.aboutText" = "魔力基于 coflyn/Mori（https://github.com/coflyn/Mori）的爬虫引擎，通过第三方下载站解析 18 个平台的公开媒体链接，不登录、不绕过年龄限制与 DRM，仅前台下载。Mori 为 GPL-3.0-or-later 授权，本插件为独立品牌的衍生作品。";
