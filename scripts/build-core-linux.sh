@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Build and test the pure-Swift MagicDDCore package on Linux.
-# Mirrors the core-linux CI job (Swift 5.10, ubuntu-24.04).
+# Build MagicDDCore (pure Swift, no host) and run its tests.
+# Works on Linux and macOS wherever the Swift toolchain is installed:
+#   bash scripts/build-core-linux.sh
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-cd "$REPO_ROOT"
+cd "$(dirname "$0")/.."
 
+if ! command -v swift >/dev/null 2>&1; then
+  echo "error: 'swift' not found. Install the Swift toolchain first:" >&2
+  echo "  https://www.swift.org/install/" >&2
+  exit 1
+fi
+
+swift --version
 swift build
 swift test
