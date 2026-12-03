@@ -1,12 +1,24 @@
-// swift-tools-version:5.10
-// MagicDD — 魔力 Gnoix plugin (Mori scraper engine, GPL-3.0-or-later).
-// Pure-Swift core: platform detection, scrape-result parsing, filename
-// sanitising, bundle version comparison. No network in this target.
-// The Xcode plugin target compiles the same sources into one module.
+// swift-tools-version: 5.9
+//  MagicDDCore only.
+//
+//  This package covers ONLY the pure-Swift core (Sources/MagicDDCore) and
+//  its tests, so it can be built and tested on Linux / macOS without Xcode
+//  and without the Gnoix host.
+//
+//  The full plugin target (Sources/MagicDDPlugin) imports GnoixPluginKit
+//  and SwiftUI and is built with the Xcode project
+//  (MagicDDPlugin.xcodeproj), linking GnoixPluginKit from a checked-out
+//  Gnoix repo. It is deliberately NOT a SwiftPM target: GnoixPluginKit is
+//  supplied by the host app, not by a package, and the host loads the
+//  plugin as a dynamic framework, not as a package product.
 import PackageDescription
 
 let package = Package(
     name: "MagicDDCore",
+    platforms: [
+        .iOS(.v16),
+        .macOS(.v13),
+    ],
     products: [
         .library(name: "MagicDDCore", targets: ["MagicDDCore"]),
     ],
@@ -18,7 +30,10 @@ let package = Package(
         .testTarget(
             name: "MagicDDCoreTests",
             dependencies: ["MagicDDCore"],
-            path: "Tests/MagicDDCoreTests"
+            path: "Tests/MagicDDCoreTests",
+            resources: [
+                .copy("Fixtures"),
+            ]
         ),
     ]
 )
