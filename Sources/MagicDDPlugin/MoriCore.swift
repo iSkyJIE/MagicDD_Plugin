@@ -799,3 +799,404 @@ public final class MoriCore {
         request.timeoutInterval = 30
         let (data, response) = try await Self.moriFetchData(for: request)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+
+            throw MoriError.scrapeFailed("GitHub API returned HTTP \(http.statusCode)")
+        }
+        guard let obj = try? JSONSerialization.jsonObject(with: data, options: []),
+              let json = obj as? [String: Any],
+              var tag = json["tag_name"] as? String, !tag.isEmpty else {
+            throw MoriError.scrapeFailed("GitHub API response has no tag_name")
+        }
+        if tag.hasPrefix("v") { tag.removeFirst() }
+        return tag
+    }
+
+    private func fetchUpstreamBundle() async throws -> String {
+        guard let url = URL(string: Self.upstreamBundleURL) else {
+            throw MoriError.scrapeFailed("Invalid bundle URL")
+        }
+        var request = URLRequest(url: url)
+        request.setValue("MagicDD", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 60
+        let (data, response) = try await Self.moriFetchData(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw MoriError.scrapeFailed("Bundle download returned HTTP \(http.statusCode)")
+        }
+        guard let text = String(data: data, encoding: .utf8),
+              !text.isEmpty, text.contains("__MoriCoreScrapers") else {
+            throw MoriError.scrapeFailed("Downloaded bundle failed validation")
+        }
+        return text
+    }
+
+    private func saveUpdatedBundle(text: String, version: String) throws {
+        guard let cacheDir = Self.cachedBundleURL(context: context)?.deletingLastPathComponent(),
+              let bundleFile = Self.cachedBundleURL(context: context),
+              let prevFile = Self.cachedPrevBundleURL(context: context) else {
+            throw MoriError.scrapeFailed("No cache directory")
+        }
+        try FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: bundleFile.path) {
+            try? FileManager.default.removeItem(at: prevFile)
+            try FileManager.default.moveItem(at: bundleFile, to: prevFile)
+        }
+        try text.write(to: bundleFile, atomically: true, encoding: .utf8)
+        context.preferences.set(version, forKey: Self.bundleVersionKey)
+    }
+
+    private func rollbackBundle(previousVersion: String) {
+        guard let bundleFile = Self.cachedBundleURL(context: context),
+              let prevFile = Self.cachedPrevBundleURL(context: context) else { return }
+        try? FileManager.default.removeItem(at: bundleFile)
+        if FileManager.default.fileExists(atPath: prevFile.path) {
+            try? FileManager.default.moveItem(at: prevFile, to: bundleFile)
+        }
+        context.preferences.set(previousVersion, forKey: Self.bundleVersionKey)
+        let (text, version, source) = Self.selectBundle(context: context)
+        jsQueue.sync { self.loadEngine(bundleText: text, version: version, source: source) }
+    }
+
+    private func recordLastCheck() {
+        let now = Date()
+        stateLock.lock()
+        _lastUpdateCheck = now
+        stateLock.unlock()
+        context.preferences.set(String(now.timeIntervalSince1970), forKey: Self.lastCheckKey)
+    }
+
+    /// Fire-and-forget update check on first resolve, only if the bundle
+    /// was never checked. Never blocks resolve.
+    private func maybeAutoUpdateCheck() {
+        stateLock.lock()
+        let shouldCheck = _lastUpdateCheck == nil && !_autoCheckStarted
+        if shouldCheck { _autoCheckStarted = true }
+        stateLock.unlock()
+        guard shouldCheck else { return }
+        Task { [weak self] in _ = await self?.checkForBundleUpdate() }
+    }
+
+    // MARK: Helpers
+
+    /// Request timeout in seconds from `mori_request_timeout` (5–180,
+    /// default 30 — same rule as the bundle's getRequestTimeout()).
+    private func requestTimeoutSeconds() -> Double {
+        if let raw = context.preferences.string(forKey: "mori_request_timeout"),
+           let seconds = Int(raw), seconds >= 5, seconds <= 180 {
+            return Double(seconds)
+        }
+        return 30
+    }
+
+    /// dataTask + checked continuation (same pattern as the template's
+    /// URLSession+Compat fetchData; the async data(for:) API does not
+    /// exist in swift-corelibs-foundation).
+    private static func moriFetchData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await withCheckedThrowingContinuation { continuation in
+            let task = URLSession.shared.dataTask(with: request) { data, response, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                    return
+                }
+                guard let data, let response else {
+                    continuation.resume(throwing: MoriError.scrapeFailed("Empty response"))
+                    return
+                }
+                continuation.resume(returning: (data, response))
+            }
+            task.resume()
+        }
+    }
+
+    /// Numeric per-component version compare; "v" prefix tolerated.
+    /// "4.7.0" < "4.8.1"; missing components count as 0.
+    private static func compareVersions(_ lhs: String, _ rhs: String) -> ComparisonResult {
+        let cleanL = lhs.hasPrefix("v") ? String(lhs.dropFirst()) : lhs
+        let cleanR = rhs.hasPrefix("v") ? String(rhs.dropFirst()) : rhs
+        let partsL = cleanL.split(separator: ".").map { Int($0) ?? 0 }
+        let partsR = cleanR.split(separator: ".").map { Int($0) ?? 0 }
+        for index in 0..<max(partsL.count, partsR.count) {
+            let a = index < partsL.count ? partsL[index] : 0
+            let b = index < partsR.count ? partsR[index] : 0
+            if a < b { return .orderedAscending }
+            if a > b { return .orderedDescending }
+        }
+        return .orderedSame
+    }
+
+    private func logInfo(_ message: String) {
+        context.logger.log(message, level: .info, tag: "MagicDD")
+    }
+
+    private func logWarn(_ message: String) {
+        context.logger.log(message, level: .warn, tag: "MagicDD")
+    }
+
+    private func logError(_ message: String) {
+        context.logger.log(message, level: .error, tag: "MagicDD")
+    }
+}
+
+// MARK: - Scrape continuation box (exactly-once resume)
+
+/// Holds a resolve continuation so the JS promise handlers and the
+/// watchdog can each try to settle it, but only the first one wins.
+private final class ScrapeContinuationBox {
+    private let lock = NSLock()
+    private var settled = false
+    private let continuation: CheckedContinuation<Data, Error>
+
+    init(continuation: CheckedContinuation<Data, Error>) {
+        self.continuation = continuation
+    }
+
+    func succeed(_ data: Data) {
+        settle { continuation.resume(returning: data) }
+    }
+
+    func fail(_ error: Error) {
+        settle { continuation.resume(throwing: error) }
+    }
+
+    func timeout() {
+        fail(MoriError.scrapeFailed("Scrape timed out"))
+    }
+
+    private func settle(_ action: () -> Void) {
+        lock.lock()
+        guard !settled else { lock.unlock(); return }
+        settled = true
+        lock.unlock()
+        action()
+    }
+}
+
+// MARK: - JS shim scripts
+
+extension MoriCore {
+
+    /// console.log/warn/error/info/debug -> __moriConsoleLog(level, text).
+    static let consoleShimScript = """
+        window.console = {
+          log: function(){ __moriConsoleLog('info', Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'string' ? a : JSON.stringify(a); } catch(e){ return String(a); } }).join(' ')); },
+          info: function(){ __moriConsoleLog('info', Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'string' ? a : JSON.stringify(a); } catch(e){ return String(a); } }).join(' ')); },
+          warn: function(){ __moriConsoleLog('warn', Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'string' ? a : JSON.stringify(a); } catch(e){ return String(a); } }).join(' ')); },
+          error: function(){ __moriConsoleLog('error', Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'string' ? a : JSON.stringify(a); } catch(e){ return String(a); } }).join(' ')); },
+          debug: function(){ __moriConsoleLog('info', Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'string' ? a : JSON.stringify(a); } catch(e){ return String(a); } }).join(' ')); }
+        };
+        """
+
+    /// localStorage backed by context.preferences via the native
+    /// __moriPrefsGet/Set/Remove/Clear blocks. Empty string means
+    /// "missing" (all Mori reads use || defaults or =="false" checks).
+    static let localStorageShimScript = """
+        window.localStorage = {
+          getItem: function(k){ var v = __moriPrefsGet(String(k)); return (v === undefined || v === null || v === '') ? null : String(v); },
+          setItem: function(k, v){ __moriPrefsSet(String(k), String(v)); },
+          removeItem: function(k){ __moriPrefsRemove(String(k)); },
+          clear: function(){ __moriPrefsClear(); },
+          key: function(i){ return null; },
+          length: 0
+        };
+        """
+
+    /// fetch(url, init) -> Promise<Response-like>. The native leg
+    /// __moriFetchNative(url, optionsJSON, callbackJSON) does the
+    /// URLSession request and calls back with the bridge result JSON.
+    static let fetchShimScript = """
+        (function(){
+          function MoriResponse(status, headers, body, url) {
+            this.status = status;
+            this.ok = status >= 200 && status < 300;
+            this.url = url || '';
+            var lower = {};
+            Object.keys(headers || {}).forEach(function(k){ lower[String(k).toLowerCase()] = String(headers[k]); });
+            this.headers = {
+              get: function(n){ var v = lower[String(n).toLowerCase()]; return v === undefined ? null : v; },
+              has: function(n){ return lower[String(n).toLowerCase()] !== undefined; },
+              forEach: function(cb){ Object.keys(lower).forEach(function(k){ cb(lower[k], k); }); }
+            };
+            this._body = body || '';
+          }
+          MoriResponse.prototype.text = function(){ return Promise.resolve(this._body); };
+          MoriResponse.prototype.json = function(){ var b = this._body; return Promise.resolve(JSON.parse(b)); };
+          MoriResponse.prototype.arrayBuffer = function(){ return Promise.resolve(new ArrayBuffer(0)); };
+          MoriResponse.prototype.clone = function(){ return this; };
+          window.fetch = function(input, init) {
+            var url = typeof input === 'string' ? input : (input && input.url) || String(input);
+            init = init || {};
+            return new Promise(function(resolve, reject){
+              __moriFetchNative(url, JSON.stringify(init), function(resultJson){
+                try {
+                  var r = JSON.parse(resultJson);
+                  if (!r || r.status === 0 || r.status === undefined) { reject(new Error((r && r.error) || 'Network error')); return; }
+                  resolve(new MoriResponse(r.status, r.headers || {}, typeof r.data === 'string' ? r.data : JSON.stringify(r.data), r.url || url));
+                } catch (e) { reject(e); }
+              });
+            });
+          };
+        })();
+        """
+
+    /// setTimeout/setInterval -> Swift DispatchWorkItem on the JS queue
+    /// (JavaScriptCore provides no timers). Repeats re-schedule via
+    /// fireTimer, so cancellation is a single dictionary removal.
+    static let timerShimScript = """
+        window.setTimeout = function(fn, ms){ return __moriSetTimeout(fn, Number(ms) || 0, false); };
+        window.clearTimeout = function(id){ __moriClearTimer(Number(id) || 0); };
+        window.setInterval = function(fn, ms){ return __moriSetTimeout(fn, Number(ms) || 0, true); };
+        window.clearInterval = function(id){ __moriClearTimer(Number(id) || 0); };
+        """
+
+    // MARK: __moriDeps stub (ports of upstream public/js/utils/*)
+    //
+    // Sources, all read verbatim on 2026-12-03:
+    //   shareLink.js: firstHttpUrl, parseShareText, identifyShare,
+    //     captionPassword, existingPassword, normalizeLooseUrl
+    //   urlUtils.js: extractCleanUrl, getCleanUrl, cleanUrl
+    //   http.js: CHROME_UA, CHROME_DESKTOP_UA, CHROME_MOBILE_UA,
+    //     SAFARI_MOBILE_UA, UA_PRESETS, getUserAgent,
+    //     getCookiesFromHeaders, serializeData, decodeSnapSave,
+    //     extractFinalUrl, truncate
+    // media.js contributes nothing: its helpers need document/canvas.
+    // A URL/URLSearchParams polyfill is installed first, only when the
+    // engine lacks them (bare JSContext has neither). Minimal
+    // AbortController/AbortSignal/FormData/DOMParser stubs keep fallback
+    // paths from throwing ReferenceError; they are never on the hot path.
+
+    static let moriDepsStubScript = #"""
+        (function(){
+          'use strict';
+          // ---------- URLSearchParams polyfill (only if missing) ----------
+          if (typeof URLSearchParams === 'undefined') {
+            var MoriURLSearchParams = function(init) {
+              this._pairs = [];
+              var self = this;
+              var add = function(k, v){ self._pairs.push([String(k), String(v)]); };
+              if (typeof init === 'string') {
+                var q = init.charAt(0) === '?' ? init.slice(1) : init;
+                if (q) q.split('&').forEach(function(part){
+                  if (!part) return;
+                  var eq = part.indexOf('=');
+                  var k = eq >= 0 ? part.slice(0, eq) : part;
+                  var v = eq >= 0 ? part.slice(eq + 1) : '';
+                  try { k = decodeURIComponent(k.replace(/\+/g, ' ')); } catch (e) {}
+                  try { v = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) {}
+                  add(k, v);
+                });
+              } else if (init && typeof init === 'object') {
+                if (Object.prototype.toString.call(init) === '[object Array]') {
+                  init.forEach(function(p){ add(p[0], p[1]); });
+                } else {
+                  Object.keys(init).forEach(function(k){ add(k, init[k]); });
+                }
+              }
+            };
+            MoriURLSearchParams.prototype.get = function(name){ name = String(name); for (var i = 0; i < this._pairs.length; i++) { if (this._pairs[i][0] === name) return this._pairs[i][1]; } return null; };
+            MoriURLSearchParams.prototype.getAll = function(name){ name = String(name); var out = []; for (var i = 0; i < this._pairs.length; i++) { if (this._pairs[i][0] === name) out.push(this._pairs[i][1]); } return out; };
+            MoriURLSearchParams.prototype.has = function(name){ return this.get(name) !== null; };
+            MoriURLSearchParams.prototype.set = function(name, value){
+              name = String(name); value = String(value);
+              var found = false, kept = [];
+              for (var i = 0; i < this._pairs.length; i++) {
+                if (this._pairs[i][0] === name) { if (!found) { kept.push([name, value]); found = true; } }
+                else kept.push(this._pairs[i]);
+              }
+              if (!found) kept.push([name, value]);
+              this._pairs = kept;
+            };
+            MoriURLSearchParams.prototype.append = function(name, value){ this._pairs.push([String(name), String(value)]); };
+            MoriURLSearchParams.prototype.delete = function(name){
+              name = String(name);
+              this._pairs = this._pairs.filter(function(p){ return p[0] !== name; });
+            };
+            MoriURLSearchParams.prototype.toString = function(){
+              return this._pairs.map(function(p){ return encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1]); }).join('&');
+            };
+            MoriURLSearchParams.prototype.forEach = function(cb, thisArg){
+              for (var i = 0; i < this._pairs.length; i++) { cb.call(thisArg, this._pairs[i][1], this._pairs[i][0], this); }
+            };
+            window.URLSearchParams = MoriURLSearchParams;
+          }
+          // ---------- URL polyfill (only if missing) ----------
+          if (typeof URL === 'undefined') {
+            var MoriURL = function(url, base) {
+              var input = String(url);
+              if (base !== undefined && base !== null && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(input)) {
+                var b = new MoriURL(String(base));
+                if (input.charAt(0) === '/') input = b.protocol + '//' + b.host + input;
+                else { var path = b.pathname, slash = path.lastIndexOf('/'); input = b.protocol + '//' + b.host + path.slice(0, slash + 1) + input; }
+              }
+              var m = input.match(/^([a-zA-Z][a-zA-Z0-9+.-]*:)?(\/\/([^\/?#]*))?([^?#]*)(\?[^#]*)?(#.*)?$/);
+              if (!m) throw new TypeError('Invalid URL');
+              this._protocol = (m[1] || 'https:').toLowerCase();
+              var hostport = m[3] || '';
+              var atIdx = hostport.lastIndexOf('@');
+              if (atIdx >= 0) hostport = hostport.slice(atIdx + 1);
+              this._host = hostport;
+              this._hostname = hostport.split(':')[0];
+              this._pathname = m[4] || '/';
+              if (this._pathname.charAt(0) !== '/') this._pathname = '/' + this._pathname;
+              this._search = m[5] || '';
+              this._hash = m[6] || '';
+              var self = this;
+              this._params = new URLSearchParams(this._search);
+              ['set', 'append', 'delete'].forEach(function(method){
+                var orig = self._params[method];
+                self._params[method] = function(){ var r = orig.apply(self._params, arguments); self._search = self._params.toString() ? '?' + self._params.toString() : ''; return r; };
+              });
+            };
+            MoriURL.prototype._reparse = function(href){
+              var fresh = new MoriURL(href);
+              this._protocol = fresh._protocol; this._host = fresh._host; this._hostname = fresh._hostname;
+              this._pathname = fresh._pathname; this._search = fresh._search; this._hash = fresh._hash;
+              this._params = fresh._params;
+            };
+            Object.defineProperties(MoriURL.prototype, {
+              href: { get: function(){ return this._protocol + '//' + this._host + this._pathname + this._search + this._hash; },
+                      set: function(v){ this._reparse(String(v)); }, enumerable: true },
+              protocol: { get: function(){ return this._protocol; }, set: function(v){ this._protocol = String(v); }, enumerable: true },
+              host: { get: function(){ return this._host; }, set: function(v){ this._host = String(v); this._hostname = String(v).split(':')[0]; }, enumerable: true },
+              hostname: { get: function(){ return this._hostname; }, set: function(v){ var port = this._host.split(':')[1]; this._hostname = String(v); this._host = port ? String(v) + ':' + port : String(v); }, enumerable: true },
+              pathname: { get: function(){ return this._pathname; }, set: function(v){ this._pathname = String(v); }, enumerable: true },
+              search: { get: function(){ return this._search; }, set: function(v){ v = String(v); if (v && v.charAt(0) !== '?') v = '?' + v; this._search = v; this._params = new URLSearchParams(v); }, enumerable: true },
+              hash: { get: function(){ return this._hash; }, set: function(v){ this._hash = String(v); }, enumerable: true },
+              origin: { get: function(){ return this._protocol + '//' + this._host; }, enumerable: true },
+              searchParams: { get: function(){ return this._params; }, enumerable: true }
+            });
+            window.URL = MoriURL;
+          }
+          // ---------- minimal stubs for fallback-only globals ----------
+          if (typeof AbortController === 'undefined') {
+            window.AbortController = function(){ this.signal = { aborted: false }; this.abort = function(){}; };
+            window.AbortSignal = { timeout: function(){ return { aborted: false }; }, abort: function(){ return { aborted: true }; } };
+          }
+          if (typeof FormData === 'undefined') { window.FormData = function(){}; }
+          if (typeof DOMParser === 'undefined') {
+            var MoriDOMParser = function(){};
+            MoriDOMParser.prototype.parseFromString = function(str, type){
+              return { querySelector: function(){ return null; }, querySelectorAll: function(){ return []; },
+                       getElementById: function(){ return null; }, getElementsByTagName: function(){ return []; },
+                       documentElement: null, body: null, title: '' };
+            };
+            window.DOMParser = MoriDOMParser;
+          }
+          // ---------- shareLink.js (verbatim logic, imports inlined) ----------
+          var TRAILING_PUNCT = /[。，,；;）】、！？…」』)\]\}"']+$/u;
+          var TEXT_PASSWORD = /(?:提取码|访问码|密码|pwd)\s*[：:]\s*([A-Za-z0-9]{3,8})/i;
+          var PASSWORD_PARAM = /^(?:pwd|pass|passcode|password)$/i;
+          function firstHttpUrl(text) {
+            if (!text || typeof text !== "string") return "";
+            var match = text.match(/https?:\/\/[^\s]+/i);
+            if (!match) return "";
+            var url = match[0].replace(/[\u200B-\u200D\uFEFF]/g, "");
+            var previous = "";
+            while (url && url !== previous) { previous = url; url = url.replace(TRAILING_PUNCT, ""); }
+            return url;
+          }
+          function captionPassword(text, url) {
+            var at = text.indexOf(url);
+            if (at < 0) { var m = text.match(TEXT_PASSWORD); return m ? m[1] : ""; }
+            var afterRaw = text.slice(at + url.length);
+            var nextUrl = afterRaw.search(/https?:\/\//i);
+            var after = afterRaw.slice(0, nextUrl >= 0 ? Math.min(nextUrl, 80) : 80);
+            var before = text.slice(Math.max(0, at - 40), at);
