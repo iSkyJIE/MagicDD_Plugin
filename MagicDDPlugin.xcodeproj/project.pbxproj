@@ -15,16 +15,12 @@
 		200000000000000000000006 /* URLSession+Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000006 /* URLSession+Compat.swift */; };
 		200000000000000000000007 /* MagicDDPluginEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000007 /* MagicDDPluginEntry.swift */; };
 		200000000000000000000008 /* MagicDDModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000008 /* MagicDDModule.swift */; };
-		200000000000000000000009 /* MagicDDHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000009 /* MagicDDHomeView.swift */; };
-		20000000000000000000000A /* MagicDDSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000A /* MagicDDSettingsView.swift */; };
-		20000000000000000000000B /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000B /* Localization.swift */; };
-		20000000000000000000000C /* MoriCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000C /* MoriCore.swift */; };
-		20000000000000000000000D /* MoriDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000D /* MoriDownloader.swift */; };
-		20000000000000000000000E /* MoriHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000E /* MoriHistory.swift */; };
+		400000000000000000000001 /* MoriWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000001 /* MoriWebViewController.swift */; };
+		400000000000000000000002 /* MoriBridgeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000002 /* MoriBridgeManager.swift */; };
+		400000000000000000000003 /* MoriSnifferViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000003 /* MoriSnifferViewController.swift */; };
 		20000000000000000000000F /* GnoixPluginKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000011 /* GnoixPluginKit.framework */; };
-		200000000000000000000010 /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000013 /* JavaScriptCore.framework */; };
-		200000000000000000000011 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000015 /* Localizable.strings */; };
-		200000000000000000000012 /* bundle.js in Resources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000014 /* bundle.js */; };
+		400000000000000000000005 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 500000000000000000000005 /* WebKit.framework */; };
+		400000000000000000000004 /* MoriWeb in Resources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000004 /* MoriWeb */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,18 +33,13 @@
 		300000000000000000000006 /* URLSession+Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "URLSession+Compat.swift"; sourceTree = "<group>"; };
 		300000000000000000000007 /* MagicDDPluginEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDPluginEntry.swift; sourceTree = "<group>"; };
 		300000000000000000000008 /* MagicDDModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDModule.swift; sourceTree = "<group>"; };
-		300000000000000000000009 /* MagicDDHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDHomeView.swift; sourceTree = "<group>"; };
-		30000000000000000000000A /* MagicDDSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDSettingsView.swift; sourceTree = "<group>"; };
-		30000000000000000000000B /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
-		30000000000000000000000C /* MoriCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriCore.swift; sourceTree = "<group>"; };
-		30000000000000000000000D /* MoriDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriDownloader.swift; sourceTree = "<group>"; };
-		30000000000000000000000E /* MoriHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriHistory.swift; sourceTree = "<group>"; };
-		30000000000000000000000F /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
-		300000000000000000000010 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		500000000000000000000001 /* MoriWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriWebViewController.swift; sourceTree = "<group>"; };
+		500000000000000000000002 /* MoriBridgeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriBridgeManager.swift; sourceTree = "<group>"; };
+		500000000000000000000003 /* MoriSnifferViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriSnifferViewController.swift; sourceTree = "<group>"; };
 		300000000000000000000011 /* GnoixPluginKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GnoixPluginKit.framework; path = "$(GNOIX_PATH)/GnoixPluginKit.framework"; sourceTree = SOURCE_ROOT; };
 		300000000000000000000012 /* GnoixPlugin-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GnoixPlugin-Info.plist"; sourceTree = "<group>"; };
-		300000000000000000000013 /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		300000000000000000000014 /* bundle.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = bundle.js; sourceTree = "<group>"; };
+		500000000000000000000005 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		500000000000000000000004 /* MoriWeb */ = {isa = PBXFileReference; lastKnownFileType = folder; path = MoriWeb; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -57,7 +48,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				20000000000000000000000F /* GnoixPluginKit.framework in Frameworks */,
-				200000000000000000000010 /* JavaScriptCore.framework in Frameworks */,
+				400000000000000000000005 /* WebKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -102,12 +93,9 @@
 			children = (
 				300000000000000000000007 /* MagicDDPluginEntry.swift */,
 				300000000000000000000008 /* MagicDDModule.swift */,
-				300000000000000000000009 /* MagicDDHomeView.swift */,
-				30000000000000000000000A /* MagicDDSettingsView.swift */,
-				30000000000000000000000B /* Localization.swift */,
-				30000000000000000000000C /* MoriCore.swift */,
-				30000000000000000000000D /* MoriDownloader.swift */,
-				30000000000000000000000E /* MoriHistory.swift */,
+				500000000000000000000001 /* MoriWebViewController.swift */,
+				500000000000000000000002 /* MoriBridgeManager.swift */,
+				500000000000000000000003 /* MoriSnifferViewController.swift */,
 			);
 			path = MagicDDPlugin;
 			sourceTree = "<group>";
@@ -115,17 +103,16 @@
 		10000000000000000000000A /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				300000000000000000000015 /* Localizable.strings */,
-				300000000000000000000014 /* bundle.js */,
+				500000000000000000000004 /* MoriWeb */,
 			);
-			path = Resources;
+			name = Resources;
 			sourceTree = "<group>";
 		};
 		10000000000000000000000B /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
 				300000000000000000000011 /* GnoixPluginKit.framework */,
-				300000000000000000000013 /* JavaScriptCore.framework */,
+				500000000000000000000005 /* WebKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -174,11 +161,10 @@
 			};
 			buildConfigurationList = 100000000000000000000010 /* Build configuration list for PBXProject "MagicDDPlugin" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = zh-Hans;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
-				zh-Hans,
 				Base,
 			);
 			mainGroup = 100000000000000000000006;
@@ -196,8 +182,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				200000000000000000000011 /* Localizable.strings in Resources */,
-				200000000000000000000012 /* bundle.js in Resources */,
+				400000000000000000000004 /* MoriWeb in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -216,28 +201,13 @@
 				200000000000000000000006 /* URLSession+Compat.swift in Sources */,
 				200000000000000000000007 /* MagicDDPluginEntry.swift in Sources */,
 				200000000000000000000008 /* MagicDDModule.swift in Sources */,
-				200000000000000000000009 /* MagicDDHomeView.swift in Sources */,
-				20000000000000000000000A /* MagicDDSettingsView.swift in Sources */,
-				20000000000000000000000B /* Localization.swift in Sources */,
-				20000000000000000000000C /* MoriCore.swift in Sources */,
-				20000000000000000000000D /* MoriDownloader.swift in Sources */,
-				20000000000000000000000E /* MoriHistory.swift in Sources */,
+				400000000000000000000001 /* MoriWebViewController.swift in Sources */,
+				400000000000000000000002 /* MoriBridgeManager.swift in Sources */,
+				400000000000000000000003 /* MoriSnifferViewController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
-
-/* Begin PBXVariantGroup section */
-		300000000000000000000015 /* Localizable.strings */ = {
-			isa = PBXVariantGroup;
-			children = (
-				30000000000000000000000F /* zh-Hans */,
-				300000000000000000000010 /* en */,
-			);
-			name = Localizable.strings;
-			sourceTree = "<group>";
-		};
-/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000012 /* Debug */ = {
