@@ -1,0 +1,17 @@
+{
+  "name": "magicdd-capacitor-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pinned Capacitor dependencies for the MagicDD Gnoix plugin (v2). Versions match Mori 4.7.0.",
+  "dependencies": {
+    "@capacitor/app": "7.1.2",
+    "@capacitor/clipboard": "7.0.4",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/filesystem": "7.1.9",
+    "@capacitor/haptics": "7.0.5",
+    "@capacitor/ios": "7.6.8",
+    "@capacitor/network": "7.0.4",
+    "@capacitor/share": "7.0.4",
+    "@capgo/capacitor-native-biometric": "7.6.0"
+  }
+}
