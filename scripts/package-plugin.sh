@@ -5,14 +5,18 @@
 #
 #   GNOIX_PATH=~/workspace/Gnoix bash scripts/package-plugin.sh
 #
-# GNOIX_PATH must point at a checkout of https://github.com/iSkyJIE/Gnoix
-# containing a built GnoixPluginKit.framework (build the GnoixPluginKit
-# target in the Gnoix Xcode project first:
-#   xcodebuild -project Gnoix/Gnoix.xcodeproj -target GnoixPluginKit \
-#     -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO build
-# then point GNOIX_PATH at the directory containing the built framework).
-# The plugin links against the host's GnoixPluginKit; it does NOT vendor a
-# copy of the host code.
+# Prerequisites (done by CI before this script; see .github/workflows/build.yml):
+#   - `npm ci`                 (Capacitor packages in node_modules/)
+#   - `pod install`            (MagicDDPlugin.xcworkspace + Pods/, wires the
+#                              Pods xcconfigs into the project)
+#   - `bash scripts/fetch-mori-web.sh` (MoriWeb/public + capacitor.config.json)
+#   - a built GnoixPluginKit.framework (GNOIX_PATH points at the directory
+#     containing it). The plugin links against the host's GnoixPluginKit;
+#     it does NOT vendor a copy of the host code.
+#
+# The Capacitor pods link statically INTO MagicDDPlugin.framework
+# (Podfile: use_frameworks! :linkage => :static), so no nested frameworks
+# are embedded and no rpath handling is needed.
 #
 # Requires macOS + Xcode. Fails loudly on Linux / without xcodebuild.
 set -euo pipefail
@@ -29,13 +33,24 @@ fi
 GNOIX_PATH="${GNOIX_PATH:-$HOME/workspace/Gnoix}"
 if [[ ! -d "$GNOIX_PATH" ]]; then
   echo "error: GNOIX_PATH does not exist: $GNOIX_PATH" >&2
-  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"\$GNOIX_PATH\"" >&2
+  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"$GNOIX_PATH\"" >&2
   exit 1
 fi
 if [[ ! -d "$GNOIX_PATH/GnoixPluginKit.framework" && ! -d "$GNOIX_PATH/build/GnoixPluginKit.framework" ]]; then
   echo "warning: no GnoixPluginKit.framework found under \$GNOIX_PATH." >&2
   echo "Build the PluginKit scheme in the Gnoix Xcode project first, or set" >&2
   echo "GNOIX_PATH to the directory containing GnoixPluginKit.framework." >&2
+fi
+
+# The workspace only exists after `pod install`; without it the Capacitor
+# pods (and their xcconfigs) are missing and the build cannot work.
+if [[ ! -d "MagicDDPlugin.xcworkspace" ]]; then
+  echo "error: MagicDDPlugin.xcworkspace not found — run 'npm ci' then 'pod install' first" >&2
+  exit 1
+fi
+if [[ ! -d "MoriWeb/public" ]]; then
+  echo "error: MoriWeb/public not found — run 'bash scripts/fetch-mori-web.sh' first" >&2
+  exit 1
 fi
 
 VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
@@ -47,7 +62,7 @@ mkdir -p "$PLUGIN_DIR"
 
 echo "==> Building MagicDDPlugin.framework (iOS, generic)..."
 xcodebuild \
-  -project MagicDDPlugin.xcodeproj \
+  -workspace MagicDDPlugin.xcworkspace \
   -scheme MagicDDPlugin \
   -configuration Release \
   -destination "generic/platform=iOS" \
@@ -69,31 +84,34 @@ cp manifest.json "$PLUGIN_DIR/"
 # the GnoixPlugin* keys from GnoixPlugin-Info.plist are the ones shipped.
 cp GnoixPlugin-Info.plist "$PLUGIN_DIR/MagicDDPlugin.framework/Info.plist"
 
-# The Mori scraper engine (Resources/bundle.js) is copied into the framework
-# by the Xcode Resources build phase. iOS frameworks are flat bundles, so it
-# lands at the framework root; accept a Resources/ subpath as well in case
-# the toolchain lays it out differently. The plugin cannot resolve anything
-# without it, so fail loudly if it is missing instead of shipping a broken
-# plugin. As a last resort, copy the repo's bundled copy in.
-BUNDLE_DEST=""
-if [[ -f "$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js" ]]; then
-  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
-elif [[ -f "$PLUGIN_DIR/MagicDDPlugin.framework/Resources/bundle.js" ]]; then
-  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/Resources/bundle.js"
-else
-  echo "warning: bundle.js not found in the built framework; copying from Resources/bundle.js" >&2
-  cp Resources/bundle.js "$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
-  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
-fi
-if [[ ! -s "$BUNDLE_DEST" ]]; then
-  echo "error: bundle.js missing or empty at $BUNDLE_DEST" >&2
+# The Mori web app (MoriWeb/) is copied into the framework by the Xcode
+# Resources build phase (folder reference). iOS frameworks are flat
+# bundles, so it lands at the framework root as MoriWeb/public (+ the
+# Capacitor config). The plugin shows a blank page without it, so fail
+# loudly if it is missing instead of shipping a broken plugin.
+WEBROOT="$PLUGIN_DIR/MagicDDPlugin.framework/MoriWeb/public"
+if [[ ! -f "$WEBROOT/index.html" ]]; then
+  echo "error: MoriWeb/public/index.html not found in the built framework" >&2
+  echo "Framework contents:" >&2
+  find "$PLUGIN_DIR/MagicDDPlugin.framework" -maxdepth 2 | sort >&2
   exit 1
 fi
-if ! grep -q "__MoriCoreScrapers" "$BUNDLE_DEST"; then
-  echo "error: bundle.js at $BUNDLE_DEST does not contain __MoriCoreScrapers" >&2
+if [[ ! -f "$PLUGIN_DIR/MagicDDPlugin.framework/MoriWeb/capacitor.config.json" ]]; then
+  echo "error: MoriWeb/capacitor.config.json not found in the built framework" >&2
   exit 1
 fi
-echo "bundle.js verified at: $BUNDLE_DEST ($(wc -c < "$BUNDLE_DEST" | tr -d ' ') bytes)"
+BUNDLE="$WEBROOT/js/scrapers/bundle.js"
+if [[ ! -s "$BUNDLE" ]] || ! grep -q "__MoriCoreScrapers" "$BUNDLE"; then
+  echo "error: bundle.js missing or invalid in the built framework" >&2
+  exit 1
+fi
+# Capacitor's native bridge JS must have been copied into the framework by
+# the static pod resources step; without it window.Capacitor never exists.
+if [[ ! -f "$PLUGIN_DIR/MagicDDPlugin.framework/native-bridge.js" ]]; then
+  echo "error: native-bridge.js not found in the built framework (Capacitor pod resources missing)" >&2
+  exit 1
+fi
+echo "MoriWeb verified in framework: $(find "$WEBROOT" -type f | wc -l | tr -d ' ') files, bundle.js $(wc -c < "$BUNDLE" | tr -d ' ') bytes"
 
 cd "$BUILD_DIR"
 zip -qr "MagicDDPlugin-${VERSION}.gnoixplugin.zip" "MagicDDPlugin.gnoixplugin"
