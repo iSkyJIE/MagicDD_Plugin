@@ -61,7 +61,10 @@ Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the referen
 ## Verified Capacitor iOS 7.6.8 facts (checked against source)
 - No Package.swift: CocoaPods only. Podfile uses
   `use_frameworks! :linkage => :static` so Capacitor links statically
-  INTO MagicDDPlugin.framework (no nested frameworks, no rpath).
+  INTO MagicDDPlugin.framework — except IONFilesystemLib, a dynamic
+  dependency of CapacitorFilesystem, which is bundled under
+  `<pluginDir>/Frameworks/` (see packaging below; the host preloads it
+  before dlopen).
 - `CAPBridgeViewController` is open/subclassable. Override
   `instanceDescriptor()` to return
   `InstanceDescriptor(at: <webRoot>, configuration: <configURL>,
@@ -166,17 +169,22 @@ Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the referen
   `MagicDDPlugin.xcscheme` unchanged.
 - `scripts/package-plugin.sh`: xcodebuild -workspace
   MagicDDPlugin.xcworkspace -scheme MagicDDPlugin …; assemble
-  build/MagicDDPlugin.gnoixplugin with framework + manifest.json;
-  overwrite framework Info.plist with GnoixPlugin-Info.plist; verify
+  build/MagicDD.gnoixplugin with framework + manifest.json;
+  overwrite framework Info.plist with GnoixPlugin-Info.plist; copy
+  IONFilesystemLib.framework (built by the Pods project; the plugin links
+  it via @rpath — CapacitorFilesystem dependency) into
+  build/MagicDD.gnoixplugin/Frameworks/ (the host preloads
+  Frameworks/*.framework before dlopen; without it the load fails with
+  Library not loaded — 2026-12-03 first device test); verify
   MoriWeb/public/index.html + capacitor.config.json + bundle.js +
   native-bridge.js inside the framework (fail loudly if missing); zip to
-  build/MagicDDPlugin-4.7.0.gnoixplugin.zip.
+  build/MagicDD-4.7.0.gnoixplugin.zip.
 - `.github/workflows/build.yml`: core-linux unchanged (ubuntu-24.04 +
   swift 5.10 build/test); plugin-ios macos-15: checkout host iSkyJIE/Gnoix,
   `npm ci`, `pod install` (host), generated shared scheme for
   GnoixPluginKit, build framework, `pod install` (plugin), `bash
   scripts/fetch-mori-web.sh`, `bash scripts/package-plugin.sh` — NOT ./ —
-  upload artifact `MagicDDPlugin-gnoixplugin`, retention 14 days. Keep ALL
+  upload artifact `MagicDD-gnoixplugin`, retention 14 days. Keep ALL
   the CI lessons from v1 (ubuntu-24.04 pin, macos-15, bash not ./).
 - `.gitignore`: MoriWeb/, node_modules/, Pods/, *.xcworkspace, build/
   are all generated and never committed.
