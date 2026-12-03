@@ -33,6 +33,13 @@ jobs:
         with:
           repository: iSkyJIE/Gnoix
           path: Gnoix
+      - name: Install npm dependencies (Capacitor)
+        run: |
+          # The plugin hosts Mori's real web app on the real Capacitor iOS
+          # runtime. package.json + package-lock.json pin the exact
+          # @capacitor/* versions Mori 4.7.0 uses; `npm ci` installs them
+          # into node_modules/ for the Podfile (:path => node_modules/...).
+          npm ci
       - name: Install CocoaPods dependencies
         run: |
           # The host project is CocoaPods-based: GnoixPluginKit links
@@ -150,14 +157,25 @@ jobs:
             exit 1
           fi
           echo "GnoixPluginKit.framework at: $KIT_FRAMEWORK"
-      - name: Fetch Mori bundle.js
+      - name: Install plugin CocoaPods (Capacitor)
         run: |
-          # The scraper engine (Resources/bundle.js) is NOT committed to
-          # this repo: it is a 91 KB minified file and the repo is created
-          # through the GitHub web editor. Fetch the current main-branch
-          # copy from upstream and validate it before building; the plugin
-          # cannot resolve anything without it.
-          bash scripts/fetch-bundle.sh
+          # The plugin target links the Capacitor pods (Capacitor iOS has
+          # no Package.swift — CocoaPods only). `pod install` creates
+          # MagicDDPlugin.xcworkspace and wires the Pods xcconfigs into
+          # the project; package-plugin.sh builds the workspace, not the
+          # bare project. The Podfile uses static linking
+          # (use_frameworks! :linkage => :static) so Capacitor links
+          # straight into MagicDDPlugin.framework with no nested
+          # frameworks to embed. Podfile.lock pins the pod versions.
+          pod install
+      - name: Fetch Mori web app
+        run: |
+          # Mori's real interface (public/) + capacitor.config.json are
+          # NOT committed to this repo: 3.9 MB across ~100 files, and the
+          # repo is created through the GitHub web editor. Fetch the
+          # current main-branch copy from upstream and validate it before
+          # building; the plugin shows a blank page without it.
+          bash scripts/fetch-mori-web.sh
       - name: Package plugin
         env:
           GNOIX_PATH: ${{ github.workspace }}/Gnoix
