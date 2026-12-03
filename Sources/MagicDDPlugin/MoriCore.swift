@@ -1349,7 +1349,7 @@ extension MoriCore {
           }
           function decodeSnapSave(data) {
             try {
-              var regex = /eval\(function\(h,u,n,t,e,r\)\{.*?\}\(\"(.*?)\",(\d+),\"(.*?)\",(\d+),(\d+),(\d+)\)\)/;
+              var regex = /eval\(function\(h,u,n,t,e,r\)\{.*?\}\("(.*?)",(\d+),"(.*?)",(\d+),(\d+),(\d+)\)\)/;
               var match = data.match(regex);
               if (match) {
                 var h = match[1], u = parseInt(match[2]), n = match[3], t = parseInt(match[4]), e = parseInt(match[5]);
