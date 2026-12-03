@@ -153,9 +153,9 @@ final class MagicDDViewModel: ObservableObject {
             var data = Data()
             if total > 0 { data.reserveCapacity(Int(total)) }
             var received: Int64 = 0
-            for try await chunk in bytes {
-                data.append(chunk)
-                received += Int64(chunk.count)
+            for try await byte in bytes {
+                data.append(byte)
+                received += 1
                 if total > 0 {
                     downloadProgress = Double(received) / Double(total)
                 }
