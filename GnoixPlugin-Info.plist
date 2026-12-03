@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>zh-Hans</string>
+	<key>CFBundleDisplayName</key>
+	<string>魔力</string>
 	<key>CFBundleExecutable</key>
 	<string>MagicDDPlugin</string>
 	<key>CFBundleIdentifier</key>
@@ -18,21 +20,23 @@
 	<string>4.7.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>MinimumOSVersion</key>
+	<string>16.0</string>
+	<!-- Gnoix host contract (read by ModulePluginLoader.readEmbeddedManifest):
+	     an embedded framework is recognised by these GnoixPlugin* keys. -->
+	<key>GnoixPluginID</key>
+	<string>com.gnoix.plugin.magicdd</string>
+	<key>GnoixPluginEntryClass</key>
+	<string>MagicDDPluginEntry</string>
+	<key>GnoixPluginName</key>
+	<string>魔力</string>
 	<key>GnoixPluginAPIVersion</key>
 	<integer>1</integer>
 	<key>GnoixPluginAuthor</key>
 	<string>iSkyJIE</string>
 	<key>GnoixPluginDescription</key>
-	<string>基于 Mori（coflyn/Mori）爬虫引擎的 Gnoix 插件：解析 TikTok、YouTube、Instagram 等 18 个平台的媒体链接并下载。</string>
-	<key>GnoixPluginEntryClass</key>
-	<string>MagicDDPluginEntry</string>
-	<key>GnoixPluginID</key>
-	<string>com.gnoix.plugin.magicdd</string>
-	<key>GnoixPluginName</key>
-	<string>魔力</string>
+	<string>基于 Mori（coflyn/Mori）爬虫引擎的 Gnoix 插件：解析 TikTok、YouTube、Instagram 等 18 个平台的媒体链接并下载。A Gnoix plugin powered by the Mori scraper engine (coflyn/Mori): resolve media links from 18 platforms including TikTok, YouTube and Instagram, and download them.</string>
 	<key>GnoixPluginUpdateURL</key>
 	<string>https://api.github.com/repos/iSkyJIE/MagicDD_Plugin/releases/latest</string>
-	<key>MinimumOSVersion</key>
-	<string>16.0</string>
 </dict>
 </plist>
