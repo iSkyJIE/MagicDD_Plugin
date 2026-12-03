@@ -1,0 +1,366 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		200000000000000000000001 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000001 /* Models.swift */; };
+		200000000000000000000002 /* ScrapeParsing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000002 /* ScrapeParsing.swift */; };
+		200000000000000000000003 /* PlatformDetection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000003 /* PlatformDetection.swift */; };
+		200000000000000000000004 /* FilenameSanitizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000004 /* FilenameSanitizer.swift */; };
+		200000000000000000000005 /* BundleVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000005 /* BundleVersion.swift */; };
+		200000000000000000000006 /* URLSession+Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000006 /* URLSession+Compat.swift */; };
+		200000000000000000000007 /* MagicDDPluginEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000007 /* MagicDDPluginEntry.swift */; };
+		200000000000000000000008 /* MagicDDModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000008 /* MagicDDModule.swift */; };
+		200000000000000000000009 /* MagicDDHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000009 /* MagicDDHomeView.swift */; };
+		20000000000000000000000A /* MagicDDSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000A /* MagicDDSettingsView.swift */; };
+		20000000000000000000000B /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000B /* Localization.swift */; };
+		20000000000000000000000C /* MoriCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000C /* MoriCore.swift */; };
+		20000000000000000000000D /* MoriDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000D /* MoriDownloader.swift */; };
+		20000000000000000000000E /* MoriHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30000000000000000000000E /* MoriHistory.swift */; };
+		20000000000000000000000F /* GnoixPluginKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000011 /* GnoixPluginKit.framework */; };
+		200000000000000000000010 /* JavaScriptCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000013 /* JavaScriptCore.framework */; };
+		200000000000000000000011 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000015 /* Localizable.strings */; };
+		200000000000000000000012 /* bundle.js in Resources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000014 /* bundle.js */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		10000000000000000000000D /* MagicDDPlugin.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MagicDDPlugin.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		300000000000000000000001 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		300000000000000000000002 /* ScrapeParsing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrapeParsing.swift; sourceTree = "<group>"; };
+		300000000000000000000003 /* PlatformDetection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformDetection.swift; sourceTree = "<group>"; };
+		300000000000000000000004 /* FilenameSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilenameSanitizer.swift; sourceTree = "<group>"; };
+		300000000000000000000005 /* BundleVersion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleVersion.swift; sourceTree = "<group>"; };
+		300000000000000000000006 /* URLSession+Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "URLSession+Compat.swift"; sourceTree = "<group>"; };
+		300000000000000000000007 /* MagicDDPluginEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDPluginEntry.swift; sourceTree = "<group>"; };
+		300000000000000000000008 /* MagicDDModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDModule.swift; sourceTree = "<group>"; };
+		300000000000000000000009 /* MagicDDHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDHomeView.swift; sourceTree = "<group>"; };
+		30000000000000000000000A /* MagicDDSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MagicDDSettingsView.swift; sourceTree = "<group>"; };
+		30000000000000000000000B /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
+		30000000000000000000000C /* MoriCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriCore.swift; sourceTree = "<group>"; };
+		30000000000000000000000D /* MoriDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriDownloader.swift; sourceTree = "<group>"; };
+		30000000000000000000000E /* MoriHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriHistory.swift; sourceTree = "<group>"; };
+		30000000000000000000000F /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		300000000000000000000010 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		300000000000000000000011 /* GnoixPluginKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GnoixPluginKit.framework; path = "$(GNOIX_PATH)/GnoixPluginKit.framework"; sourceTree = SOURCE_ROOT; };
+		300000000000000000000012 /* GnoixPlugin-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GnoixPlugin-Info.plist"; sourceTree = "<group>"; };
+		300000000000000000000013 /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		300000000000000000000014 /* bundle.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = bundle.js; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		100000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				20000000000000000000000F /* GnoixPluginKit.framework in Frameworks */,
+				200000000000000000000010 /* JavaScriptCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		100000000000000000000006 = {
+			isa = PBXGroup;
+			children = (
+				100000000000000000000007 /* Sources */,
+				10000000000000000000000A /* Resources */,
+				10000000000000000000000B /* Frameworks */,
+				10000000000000000000000C /* Products */,
+				300000000000000000000012 /* GnoixPlugin-Info.plist */,
+			);
+			sourceTree = "<group>";
+		};
+		100000000000000000000007 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				100000000000000000000008 /* MagicDDCore */,
+				100000000000000000000009 /* MagicDDPlugin */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		100000000000000000000008 /* MagicDDCore */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000001 /* Models.swift */,
+				300000000000000000000002 /* ScrapeParsing.swift */,
+				300000000000000000000003 /* PlatformDetection.swift */,
+				300000000000000000000004 /* FilenameSanitizer.swift */,
+				300000000000000000000005 /* BundleVersion.swift */,
+				300000000000000000000006 /* URLSession+Compat.swift */,
+			);
+			path = MagicDDCore;
+			sourceTree = "<group>";
+		};
+		100000000000000000000009 /* MagicDDPlugin */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000007 /* MagicDDPluginEntry.swift */,
+				300000000000000000000008 /* MagicDDModule.swift */,
+				300000000000000000000009 /* MagicDDHomeView.swift */,
+				30000000000000000000000A /* MagicDDSettingsView.swift */,
+				30000000000000000000000B /* Localization.swift */,
+				30000000000000000000000C /* MoriCore.swift */,
+				30000000000000000000000D /* MoriDownloader.swift */,
+				30000000000000000000000E /* MoriHistory.swift */,
+			);
+			path = MagicDDPlugin;
+			sourceTree = "<group>";
+		};
+		10000000000000000000000A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000015 /* Localizable.strings */,
+				300000000000000000000014 /* bundle.js */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		10000000000000000000000B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000011 /* GnoixPluginKit.framework */,
+				300000000000000000000013 /* JavaScriptCore.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		10000000000000000000000C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				10000000000000000000000D /* MagicDDPlugin.framework */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		100000000000000000000002 /* MagicDDPlugin */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 100000000000000000000011 /* Build configuration list for PBXNativeTarget "MagicDDPlugin" */;
+			buildPhases = (
+				100000000000000000000003 /* Sources */,
+				100000000000000000000004 /* Frameworks */,
+				100000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MagicDDPlugin;
+			productName = MagicDDPlugin;
+			productReference = 10000000000000000000000D /* MagicDDPlugin.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		100000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					100000000000000000000002 /* MagicDDPlugin */ = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 100000000000000000000010 /* Build configuration list for PBXProject "MagicDDPlugin" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh-Hans;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh-Hans,
+				Base,
+			);
+			mainGroup = 100000000000000000000006;
+			productRefGroup = 10000000000000000000000C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				100000000000000000000002 /* MagicDDPlugin */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		100000000000000000000005 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				200000000000000000000011 /* Localizable.strings in Resources */,
+				200000000000000000000012 /* bundle.js in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		100000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				200000000000000000000001 /* Models.swift in Sources */,
+				200000000000000000000002 /* ScrapeParsing.swift in Sources */,
+				200000000000000000000003 /* PlatformDetection.swift in Sources */,
+				200000000000000000000004 /* FilenameSanitizer.swift in Sources */,
+				200000000000000000000005 /* BundleVersion.swift in Sources */,
+				200000000000000000000006 /* URLSession+Compat.swift in Sources */,
+				200000000000000000000007 /* MagicDDPluginEntry.swift in Sources */,
+				200000000000000000000008 /* MagicDDModule.swift in Sources */,
+				200000000000000000000009 /* MagicDDHomeView.swift in Sources */,
+				20000000000000000000000A /* MagicDDSettingsView.swift in Sources */,
+				20000000000000000000000B /* Localization.swift in Sources */,
+				20000000000000000000000C /* MoriCore.swift in Sources */,
+				20000000000000000000000D /* MoriDownloader.swift in Sources */,
+				20000000000000000000000E /* MoriHistory.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		300000000000000000000015 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				30000000000000000000000F /* zh-Hans */,
+				300000000000000000000010 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		100000000000000000000012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				// Directory containing a built GnoixPluginKit.framework.
+				// Override on the command line: GNOIX_PATH=/path/to/dir
+				GNOIX_PATH = "$(SRCROOT)/../Gnoix";
+				MARKETING_VERSION = 4.7.0;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		100000000000000000000013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				// Directory containing a built GnoixPluginKit.framework.
+				// Override on the command line: GNOIX_PATH=/path/to/dir
+				GNOIX_PATH = "$(SRCROOT)/../Gnoix";
+				MARKETING_VERSION = 4.7.0;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		100000000000000000000014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(GNOIX_PATH)",
+				);
+				INFOPLIST_FILE = "GnoixPlugin-Info.plist";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACH_O_TYPE = mh_dylib;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gnoix.plugin.magicdd;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		100000000000000000000015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(GNOIX_PATH)",
+				);
+				INFOPLIST_FILE = "GnoixPlugin-Info.plist";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACH_O_TYPE = mh_dylib;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gnoix.plugin.magicdd;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		100000000000000000000010 /* Build configuration list for PBXProject "MagicDDPlugin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				100000000000000000000012 /* Debug */,
+				100000000000000000000013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		100000000000000000000011 /* Build configuration list for PBXNativeTarget "MagicDDPlugin" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				100000000000000000000014 /* Debug */,
+				100000000000000000000015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 100000000000000000000001 /* Project object */;
+}
