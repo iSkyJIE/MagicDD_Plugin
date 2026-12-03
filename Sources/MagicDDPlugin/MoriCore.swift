@@ -1200,3 +1200,229 @@ extension MoriCore {
             var nextUrl = afterRaw.search(/https?:\/\//i);
             var after = afterRaw.slice(0, nextUrl >= 0 ? Math.min(nextUrl, 80) : 80);
             var before = text.slice(Math.max(0, at - 40), at);
+
+            var afterMatch = after.match(TEXT_PASSWORD);
+            if (afterMatch) return afterMatch[1];
+            var beforeMatch = before.match(TEXT_PASSWORD);
+            return beforeMatch ? beforeMatch[1] : "";
+          }
+          function existingPassword(urlObject) {
+            var found = "";
+            urlObject.searchParams.forEach(function(value, key){ if (!found && PASSWORD_PARAM.test(key)) found = value; });
+            return found.replace(TRAILING_PUNCT, "");
+          }
+          function identifyShare(host, rawUrl) {
+            var match = rawUrl.match(/115(?:cdn|rc)?\.com\/(sw[A-Za-z0-9]{8,})-([A-Za-z0-9]{4,8})/i);
+            if (match) return { platform: "115", shareId: match[1], pathPassword: match[2], passwordParam: null };
+            match = rawUrl.match(/115(?:cdn|rc)?\.com\/s\/(sw[A-Za-z0-9]+)/i);
+            if (match) return { platform: "115", shareId: match[1], pathPassword: "", passwordParam: "password" };
+            var rules = [
+              { platform: "quark", host: /(^|\.)pan\.quark\.cn$/i, id: /\/s\/([A-Za-z0-9]+)/i, passwordParam: "pwd" },
+              { platform: "uc", host: /(^|\.)drive\.uc\.cn$/i, id: /\/s\/([A-Za-z0-9]+)/i, passwordParam: "pwd" },
+              { platform: "xunlei", host: /(^|\.)pan\.xunlei\.com$/i, id: /\/s\/([A-Za-z0-9_-]+)/i, passwordParam: "pwd" },
+              { platform: "baidu", host: /(^|\.)pan\.baidu\.com$/i, id: /\/s\/(1[A-Za-z0-9_-]+)/i, passwordParam: "pwd" },
+              { platform: "139", host: /(^|\.)yun\.139\.com$/i, id: /\/w\/i\/([A-Za-z0-9_-]+)/i, passwordParam: "pwd" },
+              { platform: "guangya", host: /(^|\.)guangyapan\.com$/i, id: /\/s\/([A-Za-z0-9_-]+)/i, passwordParam: "pwd" },
+              { platform: "aliyun", host: /(^|\.)(?:alipan|aliyundrive)\.com$/i, id: /\/s\/([A-Za-z0-9]+)/i, passwordParam: "pwd" }
+            ];
+            for (var i = 0; i < rules.length; i++) {
+              var rule = rules[i];
+              if (!rule.host.test(host)) continue;
+              var idMatch = rawUrl.match(rule.id);
+              if (!idMatch) return null;
+              return { platform: rule.platform, shareId: idMatch[1], pathPassword: "", passwordParam: rule.passwordParam };
+            }
+            if (/(^|\.)ilanzou\.(?:com|net|org|cn)$/i.test(host)) {
+              var lz = rawUrl.match(/\/s\/([A-Za-z0-9_-]+)/i);
+              if (!lz) return null;
+              return { platform: "ilanzou", shareId: lz[1], pathPassword: "", passwordParam: "pwd" };
+            }
+            if (/(^|\.)(?:lanzou[a-z0-9-]*|lan[zs]o[ux])\.(?:com|net|org|cn)$/i.test(host)) {
+              var pathname = "";
+              try { pathname = new URL(rawUrl).pathname; } catch (e) { pathname = ""; }
+              var lz2 = pathname.match(/\/([A-Za-z0-9]+)\/?$/i);
+              if (!lz2) return null;
+              return { platform: "lanzou", shareId: lz2[1], pathPassword: "", passwordParam: "pwd" };
+            }
+            if (/(^|\.)123(?:865|pan|684|912)\.(?:com|cn)$/i.test(host)) {
+              var m123 = rawUrl.match(/\/s\/([A-Za-z0-9]+-[A-Za-z0-9]+)/i);
+              if (m123) return { platform: "123", shareId: m123[1], pathPassword: "", passwordParam: "pwd" };
+            }
+            if (/(^|\.)share\.123pan\.cn$/i.test(host)) {
+              var sp = rawUrl.match(/\/123pan\/([A-Za-z0-9-]+)/i);
+              if (sp) return { platform: "123", shareId: sp[1], pathPassword: "", passwordParam: "pwd" };
+            }
+            if (/123pan/i.test(host)) {
+              var sk = rawUrl.match(/[?&]sk=([A-Za-z0-9-]+)/i);
+              if (sk) return { platform: "123", shareId: sk[1], pathPassword: "", passwordParam: "pwd" };
+            }
+            return null;
+          }
+          function parseShareText(text) {
+            if (!text || typeof text !== "string") return null;
+            var rawUrl = firstHttpUrl(text);
+            if (!rawUrl) return null;
+            var parsed;
+            try { parsed = new URL(rawUrl); } catch (e) { return null; }
+            var host = parsed.hostname.toLowerCase();
+            var identified = identifyShare(host, rawUrl);
+            if (!identified) return null;
+            var captionCode = captionPassword(text, rawUrl);
+            var password = identified.pathPassword || "";
+            if (!password) {
+              password = existingPassword(parsed);
+              if (!password && captionCode && identified.passwordParam) {
+                password = captionCode;
+                parsed.searchParams.set(identified.passwordParam, captionCode);
+              }
+            }
+            return { platform: identified.platform, shareId: identified.shareId, password: password, url: parsed.href.replace(/\/$/, "") };
+          }
+          function normalizeLooseUrl(text) {
+            if (!text || typeof text !== "string") return "";
+            var share = parseShareText(text);
+            if (share) return share.url;
+            return firstHttpUrl(text);
+          }
+          // ---------- urlUtils.js (verbatim logic) ----------
+          function extractCleanUrl(text) {
+            if (!text || typeof text !== "string") return "";
+            var share = parseShareText(text);
+            if (share) return share.url;
+            var first = firstHttpUrl(text);
+            var clean = first || text.trim();
+            if (!clean) return "";
+            if (!clean.startsWith("http://") && !clean.startsWith("https://")) clean = "https://" + clean;
+            return cleanUrl(clean);
+          }
+          function getCleanUrl(text) { return extractCleanUrl(text); }
+          function cleanUrl(url) {
+            if (!url) return "";
+            try {
+              var u = new URL(url);
+              var trackerParams = ["igsh", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "s", "t", "si", "feature"];
+              trackerParams.forEach(function(p){ u.searchParams.delete(p); });
+              if (u.hostname.includes("tiktok.com") || u.hostname.includes("tt.site")) {
+                u.search = "";
+              } else if (u.hostname.includes("youtube.com") || u.hostname.includes("youtu.be")) {
+                var shortsMatch = u.pathname.match(/\/shorts\/([^"&?/\s]{11})/i);
+                if (shortsMatch) return "https://www.youtube.com/watch?v=" + shortsMatch[1];
+                if (u.hostname.includes("youtube.com") && u.searchParams.has("v")) {
+                  var v = u.searchParams.get("v");
+                  u.search = "";
+                  u.searchParams.set("v", v);
+                }
+              } else if (u.hostname.includes("xiaohongshu.com") || u.hostname.includes("rednote.com") || u.hostname.includes("xhslink.com") || u.hostname.includes("xhslink.cn")) {
+                // Keep xsec_token for Xiaohongshu / RedNote security validation
+              } else if (u.hostname.includes("bilibili.com") || u.hostname.includes("bilibili.tv")) {
+                var part = u.searchParams.get("p");
+                u.search = "";
+                if (part) u.searchParams.set("p", part);
+              } else if (u.hostname.includes("terabox") || u.hostname.includes("1024tera") || u.hostname.includes("nephobox") || u.hostname.includes("4funbox") || u.hostname.includes("mirrobox") || u.hostname.includes("momerybox") || u.hostname.includes("tibibox")) {
+                // Keep query parameters (e.g. surl) for TeraBox
+              } else if (!u.hostname.includes("facebook.com")) {
+                if (!u.searchParams.has("id") && !u.searchParams.has("story_fbid")) u.search = "";
+              }
+              return u.href.replace(/\/$/, "");
+            } catch (e) {
+              return url.split("?")[0].replace(/\/$/, "");
+            }
+          }
+          // ---------- http.js (verbatim values + logic) ----------
+          var CHROME_DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
+          var CHROME_MOBILE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+          var CHROME_UA = "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Mobile Safari/537.36";
+          var UA_PRESETS = { default: CHROME_UA, chrome: CHROME_UA, safari: CHROME_MOBILE_UA, desktop: CHROME_DESKTOP_UA };
+          var SAFARI_MOBILE_UA = UA_PRESETS.safari;
+          function getUserAgent() {
+            var mode = localStorage.getItem("mori_user_agent") || "default";
+            return UA_PRESETS[mode] || UA_PRESETS.default;
+          }
+          function getCookiesFromHeaders(headers) {
+            var raw = headers["Set-Cookie"] || headers["set-cookie"] || "";
+            if (!raw) return "";
+            if (Array.isArray(raw)) return raw.map(function(c){ return c.split(";")[0]; }).join("; ");
+            return raw.split(/,(?=\s*[^;,=]+=[^;]*)/).map(function(c){ return c.trim().split(";")[0]; }).filter(function(c){ return c && c.includes("="); }).join("; ");
+          }
+          function serializeData(obj) {
+            return Object.keys(obj).map(function(key){ return encodeURIComponent(key) + "=" + encodeURIComponent(obj[key]); }).join("&");
+          }
+          function decodeSnapSave(data) {
+            try {
+              var regex = /eval\(function\(h,u,n,t,e,r\)\{.*?\}\(\"(.*?)\",(\d+),\"(.*?)\",(\d+),(\d+),(\d+)\)\)/;
+              var match = data.match(regex);
+              if (match) {
+                var h = match[1], u = parseInt(match[2]), n = match[3], t = parseInt(match[4]), e = parseInt(match[5]);
+                var delimiter = n[e], parts = h.split(delimiter);
+                var decoded = "";
+                for (var _i = 0; _i < parts.length; _i++) {
+                  var s = parts[_i];
+                  if (s === "") continue;
+                  var val = 0;
+                  for (var j = 0; j < s.length; j++) val += n.indexOf(s[j]) * Math.pow(e, s.length - 1 - j);
+                  decoded += String.fromCharCode(val - t);
+                }
+                return decodeURIComponent(escape(decoded));
+              }
+              return data;
+            } catch (err) { return data; }
+          }
+          function extractFinalUrl(input) {
+            if (!input) return null;
+            var raw = input.trim().replace(/^["'\\]+|["'\\]+$/g, ""), isRender = false;
+            if (raw.includes("get_progressApi") || raw.includes("get_progress")) {
+              isRender = true;
+              var tokenMatch = raw.match(/token=([^&'"]+)/);
+              if (tokenMatch) raw = tokenMatch[1];
+            }
+            if (raw.includes(".") && !raw.startsWith("http")) {
+              try {
+                var payloadPart = raw.split(".")[1];
+                if (payloadPart) {
+                  var payload = JSON.parse(atob(payloadPart));
+                  if (payload.video_url) return { url: payload.video_url, isRender: true };
+                  if (payload.url) return { url: payload.url, isRender: false };
+                }
+              } catch (e) {}
+            }
+            if (raw.startsWith("//")) return { url: "https:" + raw, isRender: isRender };
+            if (raw.startsWith("/")) return { url: "https://snapsave.app" + raw, isRender: isRender };
+            return { url: raw, isRender: isRender };
+          }
+          function truncate(str, num) {
+            if (!str) return "";
+            num = num || 80;
+            return str.length > num ? str.slice(0, num) + "..." : str;
+          }
+          // ---------- CapacitorHttp safety net (bundle prefers MoriMainBridge) ----------
+          var CapacitorHttp = {
+            request: function(options) {
+              options = options || {};
+              var url = options.url || "";
+              if (options.params) {
+                var qs = new URLSearchParams(options.params).toString();
+                if (qs) url += (url.indexOf("?") >= 0 ? "&" : "?") + qs;
+              }
+              return window.fetch(url, { method: options.method || "GET", headers: options.headers || {}, body: options.data }).then(function(res){
+                return res.text().then(function(body){
+                  var headers = {};
+                  try { res.headers.forEach(function(v, k){ headers[k] = v; }); } catch (e) {}
+                  return { status: res.status, headers: headers, data: body, url: res.url || url };
+                });
+              });
+            },
+            get: function(o){ o = o || {}; o.method = "GET"; return this.request(o); },
+            post: function(o){ o = o || {}; o.method = "POST"; return this.request(o); },
+            put: function(o){ o = o || {}; o.method = "PUT"; return this.request(o); },
+            delete: function(o){ o = o || {}; o.method = "DELETE"; return this.request(o); },
+            patch: function(o){ o = o || {}; o.method = "PATCH"; return this.request(o); }
+          };
+          // ---------- the stub the bundle imports ----------
+          window.__moriDeps = {
+            utils: { getUserAgent: getUserAgent, CHROME_UA: CHROME_UA, CHROME_DESKTOP_UA: CHROME_DESKTOP_UA, CHROME_MOBILE_UA: CHROME_MOBILE_UA, SAFARI_MOBILE_UA: SAFARI_MOBILE_UA, UA_PRESETS: UA_PRESETS, serializeData: serializeData, getCookiesFromHeaders: getCookiesFromHeaders, decodeSnapSave: decodeSnapSave, extractFinalUrl: extractFinalUrl, cleanUrl: cleanUrl, truncate: truncate, CapacitorHttp: CapacitorHttp },
+            urlUtils: { getCleanUrl: getCleanUrl, extractCleanUrl: extractCleanUrl, cleanUrl: cleanUrl, normalizeLooseUrl: normalizeLooseUrl },
+            core: {}
+          };
+        })();
+        """#
+}
