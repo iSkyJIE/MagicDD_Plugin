@@ -7,8 +7,9 @@
 > hosted in the plugin, so the interface and every feature are identical
 > to Mori — resolve, download, history, gallery, toolbox, settings.
 
-**状态 / Status：v2（真实网页版），未在真机验证。** iOS 编译与 iPhone
-真机验证尚未完成（本仓库是在无 Xcode 的 Linux 环境上搭建的）。
+**状态 / Status：v2（真实网页版），CI 已编出，真机验证进行中。**
+2026-12-03 真机首测加载失败（dlopen，缺 IONFilesystemLib.framework），
+本批次已把该库打进插件的 `Frameworks/` 目录，待新包编出后重测。
 
 > v1 是一个 SwiftUI 重画的简化界面，用户已明确拒绝（“小孩子玩泥沙的
 > 东西”）。v2 完全重做：插件只是一个原生外壳，里面跑的就是 Mori 的
@@ -80,8 +81,8 @@ Gnoix（https://github.com/iSkyJIE/Gnoix）的一个外部插件模块。模块�
 
 ## 安装 / Install
 
-1. 用下面的构建步骤产出 `MagicDDPlugin-4.7.0.gnoixplugin.zip`，解压得到
-   `MagicDDPlugin.gnoixplugin` 目录。
+1. 用下面的构建步骤产出 `MagicDD-4.7.0.gnoixplugin.zip`，解压得到
+   `MagicDD.gnoixplugin` 目录。
 2. 把该目录放进 Gnoix 的插件目录：**文件 App → Gnoix → Plugins**
    （或用宿主的插件导入功能导入 zip）。
 3. **重启 Gnoix**。宿主启动时扫描 `Documents/Plugins`，用宿主证书递归重签
@@ -111,11 +112,16 @@ npm ci                            # 装 Capacitor（版本见 package-lock.json�
 pod install                       # 生成 MagicDDPlugin.xcworkspace，静态链接 Capacitor pods
 bash scripts/fetch-mori-web.sh    # 拉取 Mori 网页 public/ + capacitor.config.json 到 MoriWeb/
 GNOIX_PATH=<含 GnoixPluginKit.framework 的目录> bash scripts/package-plugin.sh
-# 产物：build/MagicDDPlugin.gnoixplugin/ 与 build/MagicDDPlugin-4.7.0.gnoixplugin.zip
+# 产物：build/MagicDD.gnoixplugin/ 与 build/MagicDD-4.7.0.gnoixplugin.zip
 ```
 
 构建产物**不签名**（`CODE_SIGNING_ALLOWED=NO`）；宿主加载外部插件时
 会用宿主证书重签，这是宿主 `ModulePluginLoader` 的既有行为。
+
+打包时还会把 CapacitorFilesystem 的动态依赖
+`IONFilesystemLib.framework` 一起放进插件的 `Frameworks/` 目录（宿主
+加载前会预载它；缺了它插件加载会报 dlopen 失败，2026-12-03 真机首测
+的教训）。
 
 也可以用 GitHub Actions：`.github/workflows/build.yml` 在 macOS runner 上
 依次做 `npm ci`、`pod install`、检出 Gnoix 并编译 PluginKit、
@@ -189,12 +195,14 @@ MagicDD_Plugin/
   scheme XML 可解析；pbxproj 引用检查通过（11 个 Swift 文件各引用一次，
   无悬空 fileRef；`MoriWeb` 文件夹在 Resources phase；WebKit 在
   Frameworks phase）。
-- [ ] **`swift build` / `swift test` 未跑**：本机无 Swift 工具链。
-  请在有 Swift 的机器上跑 `bash scripts/build-core-linux.sh`。
-- [ ] **iOS framework 未编译**：本机无 Xcode。请在 macOS 上按上面步骤
-  构建（或等 GitHub Actions 的 macOS job）。
-- [ ] **未在真机验证**：需在 iPhone 上装 Gnoix，把打包好的
-  `.gnoixplugin` 放进 Documents/Plugins，重启后确认模块出现、Mori
-  界面正常、解析与下载可用。
+- [x] `swift build` / `swift test` 已在 CI 跑过：Build #67 core-linux
+  51 秒全绿（2026-12-03）。
+- [x] **iOS framework 已编译**：GitHub Actions Build #67（2026-12-03）
+  全绿，产物 `MagicDD-4.7.0.gnoixplugin.zip` 已核实（manifest、arm64
+  动态库、MoriWeb、native-bridge.js）。
+- [ ] **真机验证进行中**：2026-12-03 首测加载失败（dlopen，缺
+  `IONFilesystemLib.framework`）；本批次已把该库打进插件的
+  `Frameworks/` 目录，待新包编出后重测：模块出现、Mori 界面正常、
+  解析与下载可用。
 
 在上述三项完成前，**不要把 4.7.0 当作已验证可用的发布**。
