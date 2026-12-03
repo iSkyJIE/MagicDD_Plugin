@@ -170,7 +170,7 @@ public enum MoriPlatform: String, CaseIterable, Hashable, Codable, Sendable {
         case .youTube: return "scrapeYouTube"
         case .instagram: return "scrapeInstagram"
         case .twitter: return "scrapeTwitter"
-        case .spotify: return "spotify"
+        case .spotify: return "scrapeSpotify"
         case .bilibili: return "scrapeBilibili"
         case .pixiv: return "scrapePixiv"
         case .redNote: return "scrapeRedNote"
