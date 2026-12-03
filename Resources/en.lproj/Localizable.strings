@@ -1,0 +1,57 @@
+/* MagicDDPlugin — English */
+/* Keys are semantic identifiers; Simplified Chinese is the base language in zh-Hans.lproj/Localizable.strings. Language follows the system / host setting, see Localization.swift. */
+
+"plugin.title" = "MagicDD";
+
+"home.urlPlaceholder" = "Paste a media link…";
+"home.paste" = "Paste";
+"home.resolve" = "Resolve";
+"home.resolving" = "Resolving…";
+"home.hint" = "TikTok, YouTube, Instagram, X, Spotify, Bilibili and 13 more platforms are supported";
+"home.platform" = "Platform";
+"home.result" = "Result";
+"home.media" = "Downloadable media";
+"home.mediaHint" = "Tap a row to download; tap “Play” to preview in the host player";
+"home.download" = "Tap to download";
+"home.play" = "Play";
+"home.downloading" = "Downloading…";
+"home.downloaded" = "Saved to the downloads folder";
+"home.mirror" = "Mirror";
+"home.type.video" = "Video";
+"home.type.image" = "Image";
+"home.type.audio" = "Audio";
+"home.type.unknown" = "Media";
+"home.history" = "History";
+"home.emptyHistory" = "No history yet";
+"home.clearHistory" = "Clear history";
+
+"home.error.invalidURL" = "Invalid link";
+"home.error.network" = "Network error — check your connection";
+"home.error.resolveFailed" = "Failed to resolve";
+"home.error.unsupported" = "This site is not supported yet";
+"home.error.noMedia" = "No downloadable media found";
+"home.error.engineNotReady" = "Scraper engine not ready";
+"home.error.scrapeFailed" = "Resolve failed: the service returned an error";
+"home.error.download" = "Download failed";
+
+"settings.title" = "MagicDD Settings";
+"settings.filenameTemplate" = "Filename template";
+"settings.filenameTemplateHint" = "Available tokens: %(title)s (title), %(id)s (link id), %(type)s (type). Example: %(title)s-%(id)s";
+"settings.requestTimeout" = "Request timeout";
+"settings.seconds" = "sec";
+"settings.scraperUpdate" = "Scraper update";
+"settings.bundleVersion" = "Scraper version";
+"settings.bundleSource" = "Source";
+"settings.bundleSource.bundled" = "Bundled";
+"settings.bundleSource.cached" = "Cached";
+"settings.bundleSource.updated" = "Updated";
+"settings.lastCheck" = "Last check";
+"settings.lastCheckNever" = "Never checked";
+"settings.checkUpdate" = "Check for scraper updates";
+"settings.checkingUpdate" = "Checking…";
+"settings.updateUpToDate" = "Scraper is already up to date";
+"settings.updateUpdated" = "Scraper updated to the new version";
+"settings.updateFailed" = "Update check failed";
+"settings.about" = "About";
+"settings.version" = "Version";
+"settings.aboutText" = "MagicDD is powered by the coflyn/Mori scraper engine (https://github.com/coflyn/Mori), resolving public media links from 18 platforms via third-party download sites. No login, no age-gate or DRM bypass, foreground downloads only. Mori is GPL-3.0-or-later; this plugin is a derivative under its own branding.";
