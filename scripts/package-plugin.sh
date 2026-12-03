@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the MagicDDPlugin framework with Xcode and assemble a
-# MagicDDPlugin.gnoixplugin directory (manifest.json + framework), then zip it
+# MagicDD.gnoixplugin directory (manifest.json + framework), then zip it
 # for installation into Gnoix (Documents/Plugins).
 #
 #   GNOIX_PATH=~/workspace/Gnoix bash scripts/package-plugin.sh
@@ -15,8 +15,9 @@
 #     it does NOT vendor a copy of the host code.
 #
 # The Capacitor pods link statically INTO MagicDDPlugin.framework
-# (Podfile: use_frameworks! :linkage => :static), so no nested frameworks
-# are embedded and no rpath handling is needed.
+# (Podfile: use_frameworks! :linkage => :static) — except IONFilesystemLib,
+# a dynamic dependency of CapacitorFilesystem, which is copied into
+# <pluginDir>/Frameworks/ below (the host preloads it before dlopen).
 #
 # Requires macOS + Xcode. Fails loudly on Linux / without xcodebuild.
 set -euo pipefail
@@ -55,7 +56,7 @@ fi
 
 VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
 BUILD_DIR="$(pwd)/build"
-PLUGIN_DIR="$BUILD_DIR/MagicDDPlugin.gnoixplugin"
+PLUGIN_DIR="$BUILD_DIR/MagicDD.gnoixplugin"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$PLUGIN_DIR"
@@ -84,6 +85,28 @@ cp manifest.json "$PLUGIN_DIR/"
 # the GnoixPlugin* keys from GnoixPlugin-Info.plist are the ones shipped.
 cp GnoixPlugin-Info.plist "$PLUGIN_DIR/MagicDDPlugin.framework/Info.plist"
 
+# IONFilesystemLib is a dynamic dependency of CapacitorFilesystem (its pod
+# builds a separate .framework, and the plugin links it via
+# @rpath/IONFilesystemLib.framework). Without it the host's dlopen fails
+# with "Library not loaded" (MagicDD v2 first device test, 2026-12-03:
+# "加载失败：dlopen"). The host preloads <pluginDir>/Frameworks/*.framework
+# before dlopen (Gnoix ModulePluginLoader.preloadBundledDependencies, which
+# also covers <Plugin>.framework/Frameworks/), so ship it there.
+ION_LIB="$BUILD_DIR/DerivedData/Build/Products/Release-iphoneos/IONFilesystemLib.framework"
+if [[ ! -d "$ION_LIB" ]]; then
+  # Fall back to searching the derived data dir (layout varies by Xcode).
+  ION_LIB="$(find "$BUILD_DIR/DerivedData" -maxdepth 4 -type d -name "IONFilesystemLib.framework" -print -quit 2>/dev/null || true)"
+fi
+if [[ -z "${ION_LIB:-}" || ! -d "$ION_LIB" ]]; then
+  echo "error: IONFilesystemLib.framework not found under DerivedData" >&2
+  echo "The plugin links @rpath/IONFilesystemLib.framework (CapacitorFilesystem dependency);" >&2
+  echo "without it the host dlopen fails. Looked in: $BUILD_DIR/DerivedData" >&2
+  exit 1
+fi
+mkdir -p "$PLUGIN_DIR/Frameworks"
+cp -R "$ION_LIB" "$PLUGIN_DIR/Frameworks/"
+echo "Bundled private dependency: $PLUGIN_DIR/Frameworks/IONFilesystemLib.framework"
+
 # The Mori web app (MoriWeb/) is copied into the framework by the Xcode
 # Resources build phase (folder reference). iOS frameworks are flat
 # bundles, so it lands at the framework root as MoriWeb/public (+ the
@@ -111,17 +134,23 @@ if [[ ! -f "$PLUGIN_DIR/MagicDDPlugin.framework/native-bridge.js" ]]; then
   echo "error: native-bridge.js not found in the built framework (Capacitor pod resources missing)" >&2
   exit 1
 fi
+# The host preloads <pluginDir>/Frameworks/*.framework before dlopen; the
+# IONFilesystemLib copy above must be there or the plugin fails to load.
+if [[ ! -d "$PLUGIN_DIR/Frameworks/IONFilesystemLib.framework" ]]; then
+  echo "error: Frameworks/IONFilesystemLib.framework missing in the plugin" >&2
+  exit 1
+fi
 echo "MoriWeb verified in framework: $(find "$WEBROOT" -type f | wc -l | tr -d ' ') files, bundle.js $(wc -c < "$BUNDLE" | tr -d ' ') bytes"
 
 cd "$BUILD_DIR"
-zip -qr "MagicDDPlugin-${VERSION}.gnoixplugin.zip" "MagicDDPlugin.gnoixplugin"
+zip -qr "MagicDD-${VERSION}.gnoixplugin.zip" "MagicDD.gnoixplugin"
 
 echo
 echo "Done:"
 echo "  $PLUGIN_DIR"
-echo "  $BUILD_DIR/MagicDDPlugin-${VERSION}.gnoixplugin.zip"
+echo "  $BUILD_DIR/MagicDD-${VERSION}.gnoixplugin.zip"
 echo
-echo "Install: copy MagicDDPlugin.gnoixplugin into Gnoix Documents/Plugins"
+echo "Install: copy MagicDD.gnoixplugin into Gnoix Documents/Plugins"
 echo "(Files app -> Gnoix -> Plugins, or via the host's plugin import),"
 echo "then restart Gnoix. The host re-signs the plugin with its own"
 echo "certificate on first load; a restart is required after install."
