@@ -34,7 +34,7 @@ fi
 GNOIX_PATH="${GNOIX_PATH:-$HOME/workspace/Gnoix}"
 if [[ ! -d "$GNOIX_PATH" ]]; then
   echo "error: GNOIX_PATH does not exist: $GNOIX_PATH" >&2
-  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"\$GNOIX_PATH\"" >&2
+  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"$GNOIX_PATH\"" >&2
   exit 1
 fi
 if [[ ! -d "$GNOIX_PATH/GnoixPluginKit.framework" && ! -d "$GNOIX_PATH/build/GnoixPluginKit.framework" ]]; then
@@ -86,21 +86,27 @@ cp manifest.json "$PLUGIN_DIR/"
 cp GnoixPlugin-Info.plist "$PLUGIN_DIR/MagicDDPlugin.framework/Info.plist"
 
 # IONFilesystemLib is a dynamic dependency of CapacitorFilesystem (its pod
-# builds a separate .framework, and the plugin links it via
-# @rpath/IONFilesystemLib.framework). Without it the host's dlopen fails
-# with "Library not loaded" (MagicDD v2 first device test, 2026-12-03:
-# "加载失败：dlopen"). The host preloads <pluginDir>/Frameworks/*.framework
-# before dlopen (Gnoix ModulePluginLoader.preloadBundledDependencies, which
-# also covers <Plugin>.framework/Frameworks/), so ship it there.
+# is a VENDORED XCFramework — IONFilesystemLib.xcframework, downloaded from
+# the ion-ios-filesystem releases — so it is never built into DerivedData;
+# the plugin links it via @rpath/IONFilesystemLib.framework). Without it
+# the host's dlopen fails with "Library not loaded" (MagicDD v2 first
+# device test, 2026-12-03: "加载失败：dlopen"). The host preloads
+# <pluginDir>/Frameworks/*.framework before dlopen (Gnoix
+# ModulePluginLoader.preloadBundledDependencies, which also covers
+# <Plugin>.framework/Frameworks/), so ship the device slice there.
 ION_LIB="$BUILD_DIR/DerivedData/Build/Products/Release-iphoneos/IONFilesystemLib.framework"
 if [[ ! -d "$ION_LIB" ]]; then
-  # Fall back to searching the derived data dir (layout varies by Xcode).
-  ION_LIB="$(find "$BUILD_DIR/DerivedData" -maxdepth 4 -type d -name "IONFilesystemLib.framework" -print -quit 2>/dev/null || true)"
+  ION_LIB="Pods/IONFilesystemLib/IONFilesystemLib.xcframework/ios-arm64/IONFilesystemLib.framework"
+fi
+if [[ ! -d "$ION_LIB" ]]; then
+  # Fall back to searching the Pods dir (xcframework layout varies).
+  ION_LIB="$(find Pods -maxdepth 5 -type d -name "IONFilesystemLib.framework" -print -quit 2>/dev/null || true)"
 fi
 if [[ -z "${ION_LIB:-}" || ! -d "$ION_LIB" ]]; then
-  echo "error: IONFilesystemLib.framework not found under DerivedData" >&2
+  echo "error: IONFilesystemLib.framework not found" >&2
   echo "The plugin links @rpath/IONFilesystemLib.framework (CapacitorFilesystem dependency);" >&2
-  echo "without it the host dlopen fails. Looked in: $BUILD_DIR/DerivedData" >&2
+  echo "without it the host dlopen fails. Looked in DerivedData products and" >&2
+  echo "Pods/IONFilesystemLib/IONFilesystemLib.xcframework/ios-arm64/." >&2
   exit 1
 fi
 mkdir -p "$PLUGIN_DIR/Frameworks"
