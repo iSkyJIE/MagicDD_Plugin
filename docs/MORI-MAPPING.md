@@ -95,6 +95,11 @@ Documents 目录**（`FileManager.default.urls(for: .documentDirectory)`，
   `MoriWeb/public/index.html`、`MoriWeb/capacitor.config.json`、
   `bundle.js`（非空且含 `__MoriCoreScrapers`）、`native-bridge.js`，
   缺一个就失败。
+- `IONFilesystemLib.framework`（CapacitorFilesystem 的动态依赖，插件
+  以 `@rpath/IONFilesystemLib.framework` 链接它）打包时拷进插件的
+  `Frameworks/` 目录；宿主加载前会预载 `Frameworks/*.framework`
+  再 dlopen，缺了它加载会报 Library not loaded（2026-12-03 真机
+  首测的教训）。
 
 ## 对标说明 / What v2 matches
 
@@ -117,5 +122,5 @@ Documents 目录**（`FileManager.default.urls(for: .documentDirectory)`，
 | 插件注册时机 | `registerPluginInstance` 必须在 `capacitorDidLoad()` 里调（建桥后、页面加载前）；网页的 `syncCapacitorPlugins()` 还会在 DOMContentLoaded / deviceready / 50/200/1000ms 后再同步一次，有容错。 |
 | `Bundle.main` 不是插件 | 自动注册读 `Bundle.main` 的 `capacitor.config.json`；宿主没有它，所以只靠显式注册——新增插件必须在 `capacitorDidLoad()` 里手动加，不能只改 Podfile。 |
 | Filesystem 路径是宿主的 | 下载落到 Gnoix Documents，不是插件隔离目录；用户在文件 App 里找得到，但不要以为它们在插件自己的沙盒里。 |
-| 宿主重签 | 宿主加载插件时递归重签；v1 只有一个 framework，v2 仍只有一个 framework（静态链接无嵌套），重签面没变。 |
+| 宿主重签 | 宿主加载插件时递归重签；v2 比 v1 多了一个私有依赖 `Frameworks/IONFilesystemLib.framework`，同样在递归重签与加载前预载的范围内（宿主 `ModulePluginLoader` 明确支持插件自带私有 `Frameworks/*.framework`）。 |
 | 第三方站点的内容合规 | 爬虫调的是第三方站；下载受版权保护的内容由用户自行负责，插件不做 DRM 与版权判断。 |
