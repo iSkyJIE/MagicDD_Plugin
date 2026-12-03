@@ -24,8 +24,14 @@ jobs:
   # Full plugin framework: needs macOS + Xcode + the Gnoix host checkout
   # for GnoixPluginKit. The plugin is NOT signed here (CODE_SIGNING_ALLOWED=NO);
   # the Gnoix host re-signs external plugins with its own certificate on load.
+  # NOTE: runs-on is macos-15-intel on purpose. The macOS arm64 pool has
+  # been capacity-starved since Nov 2026: macos-15 jobs get cancelled after
+  # ~15 min with "The job was not acquired by Runner of type hosted even
+  # after multiple attempts" without ever running (Build #72, attempts 1-2,
+  # 2026-12-03). macos-15-intel is a separate pool; the build is a generic
+  # iOS build (arm64 output) so the host CPU does not matter.
   plugin-ios:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Check out Gnoix host (for GnoixPluginKit)
