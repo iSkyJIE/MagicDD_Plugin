@@ -170,7 +170,7 @@ public enum MoriPlatform: String, CaseIterable, Hashable, Codable, Sendable {
         case .youTube: return "scrapeYouTube"
         case .instagram: return "scrapeInstagram"
         case .twitter: return "scrapeTwitter"
-        case .spotify: return "scrapeSpotify"
+        case .spotify: return "spotify"
         case .bilibili: return "scrapeBilibili"
         case .pixiv: return "scrapePixiv"
         case .redNote: return "scrapeRedNote"
@@ -219,7 +219,9 @@ public enum MoriPlatform: String, CaseIterable, Hashable, Codable, Sendable {
 
 // MARK: - Errors
 
-/// Errors surfaced to the UI by `MoriCore.resolve(url:)` (see BUILD_SPEC.md).
+/// Errors from the Mori scraper engine (v1 used these via `MoriCore`;
+/// v2 hosts Mori's web app, which surfaces its own errors — this type is
+/// kept with MagicDDCore's parsing helpers).
 public enum MoriError: Error, LocalizedError, Equatable, Sendable {
     /// The URL is not on any platform Mori can scrape.
     case unsupportedPlatform
@@ -264,7 +266,8 @@ public enum BundleSource: Hashable, Sendable {
     }
 }
 
-/// Outcome of `MoriCore.checkForBundleUpdate()`.
+/// Outcome of a scraper bundle update check (v1 `MoriCore` API; kept
+/// with MagicDDCore's version helpers).
 public enum BundleUpdateStatus: Hashable, Sendable {
     /// The current bundle is already the newest release.
     case upToDate
