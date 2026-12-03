@@ -397,3 +397,405 @@ public final class MoriCore {
     }
 
     // MARK: Engine loading (jsQueue only)
+
+
+    /// (Re)creates the JSContext, installs every shim, evaluates
+    /// __moriDeps + the bundle, and verifies __MoriCoreScrapers.
+    /// Returns true when the engine is usable. jsQueue only.
+    @discardableResult
+    private func loadEngine(bundleText: String?, version: String, source: BundleSource) -> Bool {
+        // Cancel pending timers from the previous context.
+        for (_, item) in timers { item.cancel() }
+        timers.removeAll()
+
+        let ctx = JSContext()
+        guard let ctx else {
+            setEngineState(ready: false, version: version, source: source, error: "Could not create JSContext")
+            return false
+        }
+        ctx.exceptionHandler = { [weak self] _, exception in
+            self?.logError("JS exception: \(exception?.toString() ?? "unknown")")
+        }
+        jsContext = ctx
+
+        ctx.evaluateScript("var window = this; var self = this;")
+        installNativeBlocks(into: ctx)
+        ctx.evaluateScript(Self.consoleShimScript)
+        ctx.evaluateScript(Self.localStorageShimScript)
+        ctx.evaluateScript(Self.fetchShimScript)
+        ctx.evaluateScript(Self.timerShimScript)
+        installBridge(into: ctx)
+        ctx.evaluateScript(Self.moriDepsStubScript)
+
+        guard let bundleText, !bundleText.isEmpty else {
+            setEngineState(ready: false, version: version, source: source, error: "Scraper bundle is empty or missing")
+            return false
+        }
+        ctx.evaluateScript(bundleText)
+        if let exception = ctx.exception {
+            ctx.exception = nil
+            setEngineState(ready: false, version: version, source: source,
+                           error: "Bundle failed to load: \(exception.toString() ?? "unknown error")")
+            return false
+        }
+        guard let scrapers = ctx.objectForKeyedSubscript("__MoriCoreScrapers"),
+              !scrapers.isUndefined, !scrapers.isNull,
+              let probe = scrapers.objectForKeyedSubscript("scrapeYouTube"),
+              !probe.isUndefined, !probe.isNull else {
+            setEngineState(ready: false, version: version, source: source,
+                           error: "__MoriCoreScrapers is missing after loading the bundle")
+            return false
+        }
+        setEngineState(ready: true, version: version, source: source, error: nil)
+        logInfo("Scraper engine ready (bundle \(version), \(sourceDescription(source)))")
+        return true
+    }
+
+    private func sourceDescription(_ source: BundleSource) -> String {
+        switch source {
+        case .bundled: return "bundled"
+        case .cached(let v): return "cached \(v)"
+        case .updated(let v): return "updated \(v)"
+        }
+    }
+
+    private func setEngineState(ready: Bool, version: String, source: BundleSource, error: String?) {
+        stateLock.lock()
+        _engineReady = ready
+        _bundleVersion = version
+        _bundleSource = source
+        _engineError = error
+        stateLock.unlock()
+        if let error { logError(error) }
+    }
+
+    /// Picks the bundle text to load: the cached updated copy wins when it
+    /// is valid and its stored version is newer than the bundled one;
+    /// otherwise the copy shipped in Resources.
+    private static func selectBundle(context: GnoixModuleContext) -> (text: String?, version: String, source: BundleSource) {
+        let bundled = bundledBundleText()
+        if let cacheURL = cachedBundleURL(context: context),
+           let cachedText = try? String(contentsOf: cacheURL, encoding: .utf8),
+           !cachedText.isEmpty, cachedText.contains("__MoriCoreScrapers"),
+           let cachedVersion = context.preferences.string(forKey: bundleVersionKey),
+           compareVersions(cachedVersion, bundledVersion) == .orderedDescending {
+            return (cachedText, cachedVersion, .cached(cachedVersion))
+        }
+        return (bundled, bundledVersion, .bundled)
+    }
+
+    private static func bundledBundleText() -> String? {
+        for bundle in [Bundle(for: MoriCore.self), Bundle.main] {
+            if let path = bundle.path(forResource: "bundle", ofType: "js"),
+               let text = try? String(contentsOfFile: path, encoding: .utf8),
+               !text.isEmpty {
+                return text
+            }
+        }
+        return nil
+    }
+
+    private static func cachedBundleURL(context: GnoixModuleContext) -> URL? {
+        // NOTE: only `dataDirectory` is a verified GnoixModuleContext.storage
+        // API (the template uses it); there is no verified `cacheDirectory`,
+        // so the bundle cache lives under dataDirectory/Cache.
+        context.storage.dataDirectory.appendingPathComponent("Cache", isDirectory: true).appendingPathComponent("bundle.js")
+    }
+
+    private static func cachedPrevBundleURL(context: GnoixModuleContext) -> URL? {
+        context.storage.dataDirectory.appendingPathComponent("Cache", isDirectory: true).appendingPathComponent("bundle.js.prev")
+    }
+
+    // MARK: Native blocks + bridge (installed into the JSContext)
+
+    private func installNativeBlocks(into ctx: JSContext) {
+        // --- preferences-backed localStorage primitives ---
+        let prefsGet: @convention(block) (String) -> String = { [weak self] key in
+            guard let self else { return "" }
+            return self.context.preferences.string(forKey: key) ?? ""
+        }
+        ctx.setObject(prefsGet, forKeyedSubscript: "__moriPrefsGet" as NSString)
+
+        let prefsSet: @convention(block) (String, String) -> Void = { [weak self] key, value in
+            self?.context.preferences.set(value, forKey: key)
+        }
+        ctx.setObject(prefsSet, forKeyedSubscript: "__moriPrefsSet" as NSString)
+
+        let prefsRemove: @convention(block) (String) -> Void = { [weak self] key in
+            self?.context.preferences.removeObject(forKey: key)
+        }
+        ctx.setObject(prefsRemove, forKeyedSubscript: "__moriPrefsRemove" as NSString)
+
+        let prefsClear: @convention(block) () -> Void = { [weak self] in
+            guard let self else { return }
+            for key in Self.knownLocalStorageKeys {
+                self.context.preferences.removeObject(forKey: key)
+            }
+        }
+        ctx.setObject(prefsClear, forKeyedSubscript: "__moriPrefsClear" as NSString)
+
+        // --- console ---
+        let consoleLog: @convention(block) (String, String) -> Void = { [weak self] level, message in
+            switch level {
+            case "warn": self?.logWarn(message)
+            case "error": self?.logError(message)
+            default: self?.logInfo(message)
+            }
+        }
+        ctx.setObject(consoleLog, forKeyedSubscript: "__moriConsoleLog" as NSString)
+
+        // --- atob / btoa (JavaScriptCore has neither) ---
+        let atobBlock: @convention(block) (String) -> String = { input in
+            var base64 = input
+                .replacingOccurrences(of: "\n", with: "")
+                .replacingOccurrences(of: "\r", with: "")
+                .replacingOccurrences(of: " ", with: "")
+            while base64.count % 4 != 0 { base64 += "=" }
+            guard let data = Data(base64Encoded: base64, options: .ignoreUnknownCharacters) else { return "" }
+            return String(data: data, encoding: .isoLatin1) ?? ""
+        }
+        ctx.setObject(atobBlock, forKeyedSubscript: "atob" as NSString)
+
+        let btoaBlock: @convention(block) (String) -> String = { input in
+            var bytes: [UInt8] = []
+            bytes.reserveCapacity(input.utf16.count)
+            for unit in input.utf16 {
+                guard unit <= 0xFF else { return "" }
+                bytes.append(UInt8(unit))
+            }
+            return Data(bytes).base64EncodedString()
+        }
+        ctx.setObject(btoaBlock, forKeyedSubscript: "btoa" as NSString)
+
+        // --- fetch native leg ---
+        let fetchNative: @convention(block) (String, String, JSValue) -> Void = { [weak self] urlString, optionsJSON, callback in
+            self?.performFetch(urlString: urlString, optionsJSON: optionsJSON, callback: callback)
+        }
+        ctx.setObject(fetchNative, forKeyedSubscript: "__moriFetchNative" as NSString)
+
+        // --- timers ---
+        let setTimeoutBlock: @convention(block) (JSValue, Double, Bool) -> Double = { [weak self] fn, delayMs, repeats in
+            guard let self else { return 0 }
+            // Blocks are invoked on jsQueue already; schedule from there.
+            return self.scheduleTimer(fn: fn, delayMs: delayMs, repeats: repeats)
+        }
+        ctx.setObject(setTimeoutBlock, forKeyedSubscript: "__moriSetTimeout" as NSString)
+
+        let clearTimerBlock: @convention(block) (Double) -> Void = { [weak self] timerID in
+            self?.cancelTimer(id: timerID)
+        }
+        ctx.setObject(clearTimerBlock, forKeyedSubscript: "__moriClearTimer" as NSString)
+    }
+
+    private func installBridge(into ctx: JSContext) {
+        guard let bridge = ctx.evaluateScript("({})") else { return }
+        let httpRequestAsync: @convention(block) (JSValue, JSValue) -> Void = { [weak self] optionsValue, callbackIDValue in
+            guard let self else { return }
+            let optionsJSON = optionsValue.toString() ?? ""
+            let callbackID = callbackIDValue.toString() ?? ""
+            guard !callbackID.isEmpty else { return }
+            self.performBridgeRequest(optionsJSON: optionsJSON) { [weak self] resultJSON in
+                self?.invokeNativeCallback(id: callbackID, jsonString: resultJSON)
+            }
+        }
+        bridge.setObject(httpRequestAsync, forKeyedSubscript: "httpRequestAsync" as NSString)
+
+        // Sync fallback (the bundle only uses it when httpRequestAsync is
+        // absent, which never happens here). Blocks the JS queue for at
+        // most the request timeout — same semantics, JSON string back.
+        let httpRequest: @convention(block) (JSValue) -> String = { [weak self] optionsValue in
+            guard let self else { return "{\"status\":0,\"error\":\"Engine released\"}" }
+            let optionsJSON = optionsValue.toString() ?? ""
+            let semaphore = DispatchSemaphore(value: 0)
+            var result = "{\"status\":0,\"error\":\"Request timed out\"}"
+            self.performBridgeRequest(optionsJSON: optionsJSON) { json in
+                result = json
+                semaphore.signal()
+            }
+            _ = semaphore.wait(timeout: .now() + self.requestTimeoutSeconds() + 5)
+            return result
+        }
+        bridge.setObject(httpRequest, forKeyedSubscript: "httpRequest" as NSString)
+
+        ctx.setObject(bridge, forKeyedSubscript: "MoriMainBridge" as NSString)
+    }
+
+    // MARK: Timers (jsQueue only)
+
+    private func scheduleTimer(fn: JSValue, delayMs: Double, repeats: Bool) -> Double {
+        let id = nextTimerID
+        nextTimerID += 1
+        let item = DispatchWorkItem { [weak self] in
+            self?.fireTimer(id: id, fn: fn, delayMs: delayMs, repeats: repeats)
+        }
+        timers[id] = item
+        jsQueue.asyncAfter(deadline: .now() + max(0, delayMs) / 1000, execute: item)
+        return id
+    }
+
+    private func fireTimer(id: Double, fn: JSValue, delayMs: Double, repeats: Bool) {
+        guard timers[id] != nil else { return } // cancelled
+        fn.call(withArguments: [])
+        if repeats, timers[id] != nil {
+            let item = DispatchWorkItem { [weak self] in
+                self?.fireTimer(id: id, fn: fn, delayMs: delayMs, repeats: repeats)
+            }
+            timers[id] = item
+            jsQueue.asyncAfter(deadline: .now() + max(0, delayMs) / 1000, execute: item)
+        } else {
+            timers.removeValue(forKey: id)
+        }
+    }
+
+    private func cancelTimer(id: Double) {
+        timers[id]?.cancel()
+        timers.removeValue(forKey: id)
+    }
+
+    // MARK: Bridge networking
+
+    /// Parses a MoriMainBridge options JSON string
+    /// {url, method, headers, responseType, data, params} into a request.
+    /// The bundle already computed UA/Referer/Accept headers — they are
+    /// sent exactly as given; only a missing Accept gets a default.
+    private func buildBridgeRequest(optionsJSON: String) -> URLRequest? {
+        guard let data = optionsJSON.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data, options: []),
+              let options = obj as? [String: Any],
+              let urlString = options["url"] as? String,
+              var components = URLComponents(string: urlString) else {
+            return nil
+        }
+        if let params = options["params"] as? [String: Any], !params.isEmpty {
+            var items = components.queryItems ?? []
+            for (key, value) in params {
+                items.append(URLQueryItem(name: key, value: Self.asString(value) ?? ""))
+            }
+            components.queryItems = items
+        }
+        guard let finalURL = components.url else { return nil }
+        var request = URLRequest(url: finalURL)
+        let method = (options["method"] as? String ?? "GET").uppercased()
+        request.httpMethod = method.isEmpty ? "GET" : method
+        if let headers = options["headers"] as? [String: Any] {
+            for (key, value) in headers {
+                if let stringValue = Self.asString(value) {
+                    request.setValue(stringValue, forHTTPHeaderField: key)
+                }
+            }
+        }
+        if request.value(forHTTPHeaderField: "Accept") == nil {
+            request.setValue("*/*", forHTTPHeaderField: "Accept")
+        }
+        if let body = options["data"] as? String {
+            request.httpBody = body.data(using: .utf8)
+        }
+        request.timeoutInterval = requestTimeoutSeconds()
+        return request
+    }
+
+    private func bridgeResultJSON(status: Int, headers: [String: String], data: Data, url: String) -> String {
+        let body = String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        let payload: [String: Any] = ["status": status, "headers": headers, "data": body, "url": url]
+        guard let json = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let string = String(data: json, encoding: .utf8) else {
+            return "{\"status\":0,\"error\":\"Failed to encode bridge response\"}"
+        }
+        return string
+    }
+
+    private func bridgeErrorJSON(message: String, url: String) -> String {
+        let payload: [String: Any] = ["status": 0, "data": "", "error": message, "url": url]
+        guard let json = try? JSONSerialization.data(withJSONObject: payload, options: []),
+              let string = String(data: json, encoding: .utf8) else {
+            return "{\"status\":0,\"error\":\"Request failed\"}"
+        }
+        return string
+    }
+
+    /// Runs one bridge request on URLSession and delivers the result JSON
+    /// to `completion` exactly once (dataTask completion fires once).
+    private func performBridgeRequest(optionsJSON: String, completion: @escaping (String) -> Void) {
+        guard let request = buildBridgeRequest(optionsJSON: optionsJSON) else {
+            completion("{\"status\":0,\"error\":\"Invalid bridge request\"}")
+            return
+        }
+        let urlString = request.url?.absoluteString ?? ""
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+            if let error {
+                completion(self.bridgeErrorJSON(message: error.localizedDescription, url: urlString))
+                return
+            }
+            let httpResponse = response as? HTTPURLResponse
+            let status = httpResponse?.statusCode ?? 0
+            var headers: [String: String] = [:]
+            if let rawHeaders = httpResponse?.allHeaderFields {
+                for (key, value) in rawHeaders {
+                    headers[String(describing: key)] = String(describing: value)
+                }
+            }
+            let finalURL = response?.url?.absoluteString ?? urlString
+            completion(self.bridgeResultJSON(status: status, headers: headers, data: data ?? Data(), url: finalURL))
+        }
+        task.resume()
+    }
+
+    /// Calls `window.__moriNativeCallbacks[id](jsonString)` on jsQueue,
+    /// falling back to `__moriShareCallbacks`, then deletes the entry
+    /// (mirrors Android's MoriMainBridge, which deletes after invoke).
+    private func invokeNativeCallback(id: String, jsonString: String) {
+        jsQueue.async { [weak self] in
+            guard let self, let ctx = self.jsContext else { return }
+            var invoked = false
+            for key in ["__moriNativeCallbacks", "__moriShareCallbacks"] {
+                guard let callbacks = ctx.objectForKeyedSubscript(key),
+                      !callbacks.isUndefined, !callbacks.isNull,
+                      let fn = callbacks.objectForKeyedSubscript(id),
+                      !fn.isUndefined, !fn.isNull else { continue }
+                fn.call(withArguments: [jsonString])
+                invoked = true
+                break
+            }
+            if invoked {
+                ctx.evaluateScript("delete window.__moriNativeCallbacks[\"\(id)\"];")
+                ctx.evaluateScript("delete window.__moriShareCallbacks[\"\(id)\"];")
+            }
+        }
+    }
+
+    /// The fetch shim's native leg: (url, optionsJSON, callback).
+    /// Callback receives the same bridge result JSON string; the JS side
+    /// builds the Response-like object and resolves/rejects the Promise.
+    private func performFetch(urlString: String, optionsJSON: String, callback: JSValue) {
+        var options: [String: Any] = ["url": urlString]
+        if let data = optionsJSON.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data, options: []),
+           let dict = parsed as? [String: Any] {
+            if let method = dict["method"] as? String { options["method"] = method }
+            if let headers = dict["headers"] { options["headers"] = headers }
+            if let body = dict["body"] as? String { options["data"] = body }
+        }
+        guard let requestJSON = try? JSONSerialization.data(withJSONObject: options, options: []),
+              let requestJSONString = String(data: requestJSON, encoding: .utf8) else {
+            let errorJSON = bridgeErrorJSON(message: "Invalid fetch request", url: urlString)
+            jsQueue.async { callback.call(withArguments: [errorJSON]) }
+            return
+        }
+        performBridgeRequest(optionsJSON: requestJSONString) { [weak self] resultJSON in
+            guard let self else { return }
+            self.jsQueue.async { callback.call(withArguments: [resultJSON]) }
+        }
+    }
+
+    // MARK: Dynamic bundle update
+
+    private func fetchLatestUpstreamVersion() async throws -> String {
+        guard let url = URL(string: Self.releasesLatestURL) else {
+            throw MoriError.scrapeFailed("Invalid update URL")
+        }
+        var request = URLRequest(url: url)
+        request.setValue("MagicDD", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.timeoutInterval = 30
+        let (data, response) = try await Self.moriFetchData(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
