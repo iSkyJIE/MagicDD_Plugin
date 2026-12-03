@@ -3,14 +3,12 @@ import GnoixPluginKit
 
 // MARK: - MagicDD module
 //
-// Implements the host `GnoixModule` contract and nothing else. All services
-// come from the injected `GnoixModuleContext` (preferences, theme, storage,
-// network, logger); this module uses no host singletons directly and does
-// not import any other module.
-//
-// The module owns exactly one `MoriCore` (the JS scraper engine) and hands
-// the same instance to both the home view and the settings view, so the
-// bundle is loaded once and the update-check state is shared.
+// Implements the host `GnoixModule` contract and nothing else. The module
+// itself is a thin shell: its root view hosts MoriWebViewController, which
+// runs Mori's REAL web app (MoriWeb/public) on a genuine Capacitor iOS
+// bridge. Mori's interface, history, gallery, toolbox and settings all
+// live in the web app; there is no native re-implementation here, and no
+// separate settings view — the web app has its own settings page.
 
 @MainActor
 public final class MagicDDModule: GnoixModule {
@@ -29,26 +27,16 @@ public final class MagicDDModule: GnoixModule {
     /// Last context handed to a view, kept only for lifecycle logging.
     private var lastContext: GnoixModuleContext?
 
-    /// The single shared scraper engine for this module.
-    private var sharedCore: MoriCore?
-
     public init() {}
-
-    /// Returns the module's one `MoriCore`, creating it on first use.
-    private func core(for context: GnoixModuleContext) -> MoriCore {
-        if let sharedCore { return sharedCore }
-        let created = MoriCore(context: context)
-        sharedCore = created
-        return created
-    }
 
     public func makeRootView(context: GnoixModuleContext) -> AnyView {
         lastContext = context
-        return AnyView(MagicDDHomeView(context: context, core: core(for: context)))
+        return AnyView(MoriWebView(context: context))
     }
 
+    /// No native settings view: settings live inside the Mori web app.
     public func makeSettingsView(context: GnoixModuleContext) -> AnyView? {
-        AnyView(MagicDDSettingsView(context: context, core: core(for: context)))
+        nil
     }
 
     public func moduleDidActivate() {
@@ -62,6 +50,27 @@ public final class MagicDDModule: GnoixModule {
     public func moduleWillUnload() {
         lastContext?.logger.log("MagicDD module unloading", level: .info, tag: "MagicDDPlugin")
         lastContext = nil
-        sharedCore = nil
+    }
+}
+
+// MARK: - SwiftUI host for the Capacitor web view
+//
+// UIViewControllerRepresentable owns the child view-controller lifecycle
+// (addChild/didMove) for us; MoriWebViewController's view is the Capacitor
+// WKWebView, which fills the module's area.
+
+public struct MoriWebView: UIViewControllerRepresentable {
+    let context: GnoixModuleContext
+
+    public init(context: GnoixModuleContext) {
+        self.context = context
+    }
+
+    public func makeUIViewController(context: Context) -> MoriWebViewController {
+        MoriWebViewController()
+    }
+
+    public func updateUIViewController(_ uiViewController: MoriWebViewController, context: Context) {
+        // Nothing to update: the web app owns its own state.
     }
 }
