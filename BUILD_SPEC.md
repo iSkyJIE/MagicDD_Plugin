@@ -171,8 +171,9 @@ Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the referen
   MagicDDPlugin.xcworkspace -scheme MagicDDPlugin …; assemble
   build/MagicDD.gnoixplugin with framework + manifest.json;
   overwrite framework Info.plist with GnoixPlugin-Info.plist; copy
-  IONFilesystemLib.framework (built by the Pods project; the plugin links
-  it via @rpath — CapacitorFilesystem dependency) into
+  IONFilesystemLib.framework (vendored XCFramework device slice from
+  Pods/IONFilesystemLib/IONFilesystemLib.xcframework/ios-arm64/ — the
+  plugin links it via @rpath, CapacitorFilesystem dependency) into
   build/MagicDD.gnoixplugin/Frameworks/ (the host preloads
   Frameworks/*.framework before dlopen; without it the load fails with
   Library not loaded — 2026-12-03 first device test); verify
@@ -180,8 +181,11 @@ Do NOT create any GitHub repo, do NOT upload anything, do NOT modify the referen
   native-bridge.js inside the framework (fail loudly if missing); zip to
   build/MagicDD-4.7.0.gnoixplugin.zip.
 - `.github/workflows/build.yml`: core-linux unchanged (ubuntu-24.04 +
-  swift 5.10 build/test); plugin-ios macos-15: checkout host iSkyJIE/Gnoix,
-  `npm ci`, `pod install` (host), generated shared scheme for
+  swift 5.10 build/test); plugin-ios macos-15-intel (was macos-15; the
+  arm64 pool is capacity-starved since Nov 2026 — Build #72 attempts 1-2
+  were cancelled without ever running; macos-15-intel is a separate pool
+  and the generic iOS build is arm64 either way): checkout host
+  iSkyJIE/Gnoix, `npm ci`, `pod install` (host), generated shared scheme for
   GnoixPluginKit, build framework, `pod install` (plugin), `bash
   scripts/fetch-mori-web.sh`, `bash scripts/package-plugin.sh` — NOT ./ —
   upload artifact `MagicDD-gnoixplugin`, retention 14 days. Keep ALL
