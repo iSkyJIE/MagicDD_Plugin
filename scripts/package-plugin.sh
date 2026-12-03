@@ -1,92 +1,109 @@
 #!/usr/bin/env bash
-# Package the built MagicDDPlugin.framework into a .gnoixplugin bundle
-# and zip it as build/MagicDDPlugin-4.7.0.gnoixplugin.zip.
+# Build the MagicDDPlugin framework with Xcode and assemble a
+# MagicDDPlugin.gnoixplugin directory (manifest.json + framework), then zip it
+# for installation into Gnoix (Documents/Plugins).
 #
-# Environment:
-#   GNOIX_PATH  Directory that contains the built GnoixPluginKit.framework
-#               (set by CI; passed as an env var). Defaults to ../Gnoix
-#               relative to the repo root if unset.
+#   GNOIX_PATH=~/workspace/Gnoix bash scripts/package-plugin.sh
 #
-# The plugin is NOT signed here (CODE_SIGNING_ALLOWED=NO); the Gnoix host
-# re-signs external plugins with its own certificate on load.
+# GNOIX_PATH must point at a checkout of https://github.com/iSkyJIE/Gnoix
+# containing a built GnoixPluginKit.framework (build the GnoixPluginKit
+# target in the Gnoix Xcode project first:
+#   xcodebuild -project Gnoix/Gnoix.xcodeproj -target GnoixPluginKit \
+#     -destination "generic/platform=iOS" CODE_SIGNING_ALLOWED=NO build
+# then point GNOIX_PATH at the directory containing the built framework).
+# The plugin links against the host's GnoixPluginKit; it does NOT vendor a
+# copy of the host code.
+#
+# Requires macOS + Xcode. Fails loudly on Linux / without xcodebuild.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-GNOIX_PATH="${GNOIX_PATH:-$REPO_ROOT/../Gnoix}"
-KIT_FRAMEWORK="$GNOIX_PATH/GnoixPluginKit.framework"
+cd "$(dirname "$0")/.."
 
-if [ ! -d "$KIT_FRAMEWORK" ]; then
-  echo "error: GnoixPluginKit.framework not found at $KIT_FRAMEWORK" >&2
-  echo "Set GNOIX_PATH to the directory containing GnoixPluginKit.framework." >&2
+if ! command -v xcodebuild >/dev/null 2>&1; then
+  echo "error: 'xcodebuild' not found. This script needs macOS + Xcode." >&2
+  echo "On Linux/macOS without Xcode you can still verify the pure-Swift core:" >&2
+  echo "  bash scripts/build-core-linux.sh" >&2
   exit 1
 fi
 
-# Read the plugin identity from manifest.json (single source of truth).
-PLUGIN_ID="$(python3 -c "import json; print(json.load(open('$REPO_ROOT/manifest.json'))['id'])")"
-PLUGIN_VERSION="$(python3 -c "import json; print(json.load(open('$REPO_ROOT/manifest.json'))['version'])")"
-echo "Packaging $PLUGIN_ID v$PLUGIN_VERSION"
+GNOIX_PATH="${GNOIX_PATH:-$HOME/workspace/Gnoix}"
+if [[ ! -d "$GNOIX_PATH" ]]; then
+  echo "error: GNOIX_PATH does not exist: $GNOIX_PATH" >&2
+  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"\$GNOIX_PATH\"" >&2
+  exit 1
+fi
+if [[ ! -d "$GNOIX_PATH/GnoixPluginKit.framework" && ! -d "$GNOIX_PATH/build/GnoixPluginKit.framework" ]]; then
+  echo "warning: no GnoixPluginKit.framework found under \$GNOIX_PATH." >&2
+  echo "Build the PluginKit scheme in the Gnoix Xcode project first, or set" >&2
+  echo "GNOIX_PATH to the directory containing GnoixPluginKit.framework." >&2
+fi
 
-# --- Build the framework -----------------------------------------------
-# -workspace is required (the project is CocoaPods-based, so the workspace
-# provides the Pods xcconfig); -target with -workspace is illegal, so the
-# scheme is used instead. The shared scheme lives in the repo.
-cd "$REPO_ROOT"
-xcodebuild -project MagicDDPlugin.xcodeproj \
+VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
+BUILD_DIR="$(pwd)/build"
+PLUGIN_DIR="$BUILD_DIR/MagicDDPlugin.gnoixplugin"
+
+rm -rf "$BUILD_DIR"
+mkdir -p "$PLUGIN_DIR"
+
+echo "==> Building MagicDDPlugin.framework (iOS, generic)..."
+xcodebuild \
+  -project MagicDDPlugin.xcodeproj \
   -scheme MagicDDPlugin \
   -configuration Release \
   -destination "generic/platform=iOS" \
-  -derivedDataPath build/DerivedData \
+  -derivedDataPath "$BUILD_DIR/DerivedData" \
   CODE_SIGNING_ALLOWED=NO \
   GNOIX_PATH="$GNOIX_PATH" \
   build
 
-FRAMEWORK="build/DerivedData/Build/Products/Release-iphoneos/MagicDDPlugin.framework"
-if [ ! -d "$FRAMEWORK" ]; then
-  echo "error: built framework not found at $FRAMEWORK" >&2
-  ls -R build/DerivedData/Build/Products/Release-iphoneos || true
+FRAMEWORK="$BUILD_DIR/DerivedData/Build/Products/Release-iphoneos/MagicDDPlugin.framework"
+if [[ ! -d "$FRAMEWORK" ]]; then
+  echo "error: framework not produced at $FRAMEWORK" >&2
   exit 1
 fi
 
-# --- Assemble the .gnoixplugin bundle -----------------------------------
-PLUGIN_DIR="build/MagicDDPlugin.gnoixplugin"
-rm -rf "$PLUGIN_DIR"
-mkdir -p "$PLUGIN_DIR"
-cp -R "$FRAMEWORK" "$PLUGIN_DIR/MagicDDPlugin.framework"
-cp "$REPO_ROOT/manifest.json" "$PLUGIN_DIR/manifest.json"
-
-# The framework's Info.plist must carry the Gnoix plugin keys
-# (GnoixPluginID / EntryClass / APIVersion / ...). The Xcode project
-# generates a plain framework Info.plist, so overwrite it with the
-# plugin's own plist (which also carries the bundle id and version).
-cp "$REPO_ROOT/GnoixPlugin-Info.plist" "$PLUGIN_DIR/MagicDDPlugin.framework/Info.plist"
+echo "==> Assembling $PLUGIN_DIR ..."
+cp -R "$FRAMEWORK" "$PLUGIN_DIR/"
+cp manifest.json "$PLUGIN_DIR/"
+# The framework's own Info.plist is the embedded-manifest source; make sure
+# the GnoixPlugin* keys from GnoixPlugin-Info.plist are the ones shipped.
+cp GnoixPlugin-Info.plist "$PLUGIN_DIR/MagicDDPlugin.framework/Info.plist"
 
 # The Mori scraper engine (Resources/bundle.js) is copied into the framework
-# by the Xcode Resources phase. If the phase did not include it (e.g. the
-# bundle was fetched after the build), copy it in now so the packaged plugin
-# never ships without its engine.
+# by the Xcode Resources build phase. iOS frameworks are flat bundles, so it
+# lands at the framework root; accept a Resources/ subpath as well in case
+# the toolchain lays it out differently. The plugin cannot resolve anything
+# without it, so fail loudly if it is missing instead of shipping a broken
+# plugin. As a last resort, copy the repo's bundled copy in.
+BUNDLE_DEST=""
 if [[ -f "$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js" ]]; then
-  echo "bundle.js present in framework (Resources phase)"
-elif [[ -f "$REPO_ROOT/Resources/bundle.js" ]]; then
-  echo "bundle.js missing from framework; copying from Resources/"
-  cp "$REPO_ROOT/Resources/bundle.js" "$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
+  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
+elif [[ -f "$PLUGIN_DIR/MagicDDPlugin.framework/Resources/bundle.js" ]]; then
+  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/Resources/bundle.js"
 else
-  echo "error: bundle.js not found — run scripts/fetch-bundle.sh first" >&2
+  echo "warning: bundle.js not found in the built framework; copying from Resources/bundle.js" >&2
+  cp Resources/bundle.js "$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
+  BUNDLE_DEST="$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
+fi
+if [[ ! -s "$BUNDLE_DEST" ]]; then
+  echo "error: bundle.js missing or empty at $BUNDLE_DEST" >&2
   exit 1
 fi
-
-# Verify the engine inside the packaged framework.
-BUNDLE_IN_FRAMEWORK="$PLUGIN_DIR/MagicDDPlugin.framework/bundle.js"
-if ! grep -q "__MoriCoreScrapers" "$BUNDLE_IN_FRAMEWORK"; then
-  echo "error: packaged bundle.js does not contain __MoriCoreScrapers" >&2
+if ! grep -q "__MoriCoreScrapers" "$BUNDLE_DEST"; then
+  echo "error: bundle.js at $BUNDLE_DEST does not contain __MoriCoreScrapers" >&2
   exit 1
 fi
-echo "bundle.js OK: $(wc -c < "$BUNDLE_IN_FRAMEWORK" | tr -d ' ') bytes, contains __MoriCoreScrapers"
+echo "bundle.js verified at: $BUNDLE_DEST ($(wc -c < "$BUNDLE_DEST" | tr -d ' ') bytes)"
 
-# --- Zip -----------------------------------------------------------------
-ZIP_NAME="MagicDDPlugin-${PLUGIN_VERSION}.gnoixplugin.zip"
-cd build
-rm -f "$ZIP_NAME"
-ditto -c -k --sequesterRsrc --keepParent MagicDDPlugin.gnoixplugin "$ZIP_NAME"
-echo "Built: build/$ZIP_NAME ($(wc -c < "$ZIP_NAME" | tr -d ' ') bytes)"
-unzip -l "$ZIP_NAME" | head -20
+cd "$BUILD_DIR"
+zip -qr "MagicDDPlugin-${VERSION}.gnoixplugin.zip" "MagicDDPlugin.gnoixplugin"
+
+echo
+echo "Done:"
+echo "  $PLUGIN_DIR"
+echo "  $BUILD_DIR/MagicDDPlugin-${VERSION}.gnoixplugin.zip"
+echo
+echo "Install: copy MagicDDPlugin.gnoixplugin into Gnoix Documents/Plugins"
+echo "(Files app -> Gnoix -> Plugins, or via the host's plugin import),"
+echo "then restart Gnoix. The host re-signs the plugin with its own"
+echo "certificate on first load; a restart is required after install."
