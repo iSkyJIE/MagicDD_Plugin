@@ -35,7 +35,7 @@
 	<key>GnoixPluginAuthor</key>
 	<string>iSkyJIE</string>
 	<key>GnoixPluginDescription</key>
-	<string>基于 Mori（coflyn/Mori）爬虫引擎的 Gnoix 插件：解析 TikTok、YouTube、Instagram 等 18 个平台的媒体链接并下载。A Gnoix plugin powered by the Mori scraper engine (coflyn/Mori): resolve media links from 18 platforms including TikTok, YouTube and Instagram, and download them.</string>
+	<string>魔力（MagicDD）Gnoix 插件：解析 TikTok、YouTube、Instagram 等 18 个平台的媒体链接并下载。A Gnoix plugin powered by the MagicDD scraper engine: resolve media links from 18 platforms including TikTok, YouTube and Instagram, and download them.</string>
 	<key>GnoixPluginUpdateURL</key>
 	<string>https://api.github.com/repos/iSkyJIE/MagicDD_Plugin/releases/latest</string>
 </dict>
