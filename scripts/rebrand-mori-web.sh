@@ -28,16 +28,15 @@
 #      reportBug/requestFeature/waChannel listeners; app.js guide channel
 #      listener). No more requests to api.github.com/repos/coflyn/Mori:
 #      autoCheckUpdate() is deleted, checkUpdate() has no caller left.
-#   3. iPhone Duo: css/duo.css adds a @media (min-width: 560px) rule.
-#      Outer screen (~466pt) stays on the base 500px phone column;
-#      unfolded inner screen (~626pt, estimate — the real width is
-#      unverified) widens the column to 600px, moves the FAB / left
-#      nav / download bubble / bottom nav to the new column edges, and
-#      shows 4 gallery columns. The breakpoint is 560px, not 600px:
+#   3. iPhone Duo: css/duo.css adapts the phone-column web app to the
+#      wide screens. At >=560px the column goes fluid (up to 1200px),
+#      the home platform grid gains a column (4 at >=900px), the FAB /
+#      left nav / download bubble anchor to the viewport edges, and
+#      the gallery shows 4 columns. The HTML bottom nav is hidden at
+#      every width (the native toolbar is the menu; the HTML nav sits
+#      behind the host tab bar). The breakpoint is 560px, not 600px:
 #      600px sits exactly on the edge of the estimated inner width, so
 #      a few points of safe-area would silence the rule entirely.
-#      500px and 600px are paired constants (base.css / layout.css
-#      vs duo.css) — change both.
 #
 # What is deliberately NOT touched (invisible, and renaming would break
 # the bridge): bundle.js internals (__MoriCoreScrapers, MoriMainBridge,
@@ -319,41 +318,54 @@ delete_brace_block(pub / "js" / "app.js",
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner screen, iPad).
-   Outer screen (~466pt) stays on the base 500px phone column; at >=560px
-   the column widens so the unfolded screen is used instead of floating a
-   narrow column in the middle. Every 500px constant in base.css /
-   layout.css is overridden here in pairs — if one changes, change both. */
+   The web app is a phone-column design (500px); on a wide screen that
+   leaves blank bands on both sides, while a native page fills the width.
+   At >=560px the column goes fluid (up to 1200px) so the content uses
+   the screen, the home platform grid gains a column, and the floating
+   buttons anchor to the viewport edges instead of the old column.
+   The HTML bottom nav is hidden at every width: the native toolbar is
+   the menu now, the HTML nav sits behind the host tab bar, and its
+   middle button is what a swipe near the bottom can hit by accident. */
 @media (min-width: 560px) {
   .app-container {
-    max-width: 600px;
+    max-width: 1200px;
   }
-  .bottom-nav {
-    max-width: 600px;
+  .platform-chips {
+    grid-template-columns: repeat(3, 1fr);
   }
   .mori-fab-actions {
-    right: max(20px, calc((100% - 600px) / 2 + 20px));
+    right: 20px;
   }
   .mori-left-nav {
-    left: max(20px, calc((100% - 600px) / 2 + 20px));
+    left: 20px;
   }
   .download-bubble-container {
-    left: max(20px, calc((100% - 600px) / 2 + 20px)) !important;
+    left: 20px !important;
   }
   .gallery-grid {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+@media (min-width: 900px) {
+  .platform-chips {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
 
 /* The native navigation bar already provides the top structure, and the
-   page is short, so the web app's container padding reads as blank bands
-   top and bottom (a native page like Novel has none). Shrink the fixed
-   part of the padding at every width; the safe-area part stays so the
-   content still clears the status bar, the home indicator and the fixed
-   bottom nav (about 55px tall plus the safe area, so 80px clears it). */
-   .app-container {
-     padding-top: calc(12px + env(safe-area-inset-top, 0px));
-     padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-}   
+   page is short, so the web app's roomy container padding reads as blank
+   bands top and bottom (a native page like Novel has none). Shrink the
+   fixed part of the padding at every width; the safe-area part stays so
+   the content still clears the status bar, the home indicator and the
+   host's floating tab bar at the bottom. The HTML bottom nav is hidden
+   (see above), so there is no HTML nav left to clear. */
+.bottom-nav {
+  display: none !important;
+}
+.app-container {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
