@@ -103,21 +103,14 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // is set by prepareWebView() before capacitorDidLoad() runs.
         if let webView = self.webView {
             MoriWebNavigator.shared.attach(webView: webView)
-            // Inset the FOREGROUND content by the safe area, so the
-            // header and the last card stay visible at rest and still
-            // slide under the translucent bars while scrolling (frosted
-            // glass). The web view frame itself is full-bleed (the view
-            // ignores the safe area), so the background still runs edge
-            // to edge; only the scrollable content is inset. CSS env()
-            // cannot do this: it knows the screen safe area but not the
-            // host tab bar height.
+            // Only the white strips: the frame is full-bleed (the view
+            // ignores the safe area) so the page background reaches the
+            // screen edges, while the FOREGROUND content stays inset by
+            // the safe area — leaving room for the Duo status bar and
+            // the host tab bar, per Apple's Duo design docs. The inset
+            // bands show the scroll view's own background, not the page
+            // body, so paint them the page color #fffbf2 or they stay white.
             webView.scrollView.contentInsetAdjustmentBehavior = .automatic
-            // The inset region (top/bottom safe-area bands) is NOT painted
-            // by the page body: it shows the scroll view's own background.
-            // Capacitor leaves that as systemBackground (pure white), which
-            // is why the white strips came back even with a full-bleed
-            // frame. Paint it the page's own background color #fffbf2 so
-            // the bands blend with the page instead of showing as white.
             webView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
             webView.scrollView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
         }

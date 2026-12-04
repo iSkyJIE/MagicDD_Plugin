@@ -94,7 +94,7 @@ private struct MagicDDRootView: View {
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if navigator.canGoBack {                        
+                    if navigator.canGoBack {
                         ToolbarItem(placement: .cancellationAction) {
                             Button {
                                 MoriWebNavigator.shared.goBack()
@@ -152,8 +152,6 @@ private struct MagicDDRootView: View {
                     }
                 }
         }
-        // Full-bleed: content runs under the translucent top bar and
-        // the host tab bar, like the reference plugin (frosted glass).
         .ignoresSafeArea()
     }
 }
