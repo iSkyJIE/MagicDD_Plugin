@@ -374,6 +374,15 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
     gap: 12px;
   }
 }
+/* History and settings are lists, not grids: their rows must not
+   stretch across a wide screen. Keep those two pages at a readable
+   width, centered, while the grids (home, gallery, tools) stay fluid
+   and gain columns. */
+#historyPage, #settingsPage {
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
+}
 /* Floating buttons: anchor to the viewport edge. The container is
    full-width now, so the column-edge formula would put them inside
    the content on a wide screen. */
