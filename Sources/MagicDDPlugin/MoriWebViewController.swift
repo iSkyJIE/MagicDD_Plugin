@@ -122,4 +122,24 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // moriNativeBridge message handler, ported from Mori's AppDelegate.
         MoriBridgeManager.shared.attach(to: self)
     }
+
+    // Switch-back reload: switching to another plugin and back often
+    // leaves this web view blank. The Capacitor bridge already reloads
+    // on web-content-process termination, but that does not cover every
+    // blank state (a failed load, a discarded page, a view controller
+    // the host recreated without a fresh load). So every time this view
+    // appears, if the web view is idle (not mid-load) and the Mori app
+    // root is missing from the page, reload it. The isLoading guard
+    // keeps the first appearance from double-loading while the page is
+    // still coming up, and a loaded page is never reloaded, so the
+    // user's place in the app is preserved.
+    override public func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard let webView = webView, !webView.isLoading else { return }
+        webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
+            if (result as? Bool) != true {
+                self?.webView?.reload()
+            }
+        }
+    }
 }
