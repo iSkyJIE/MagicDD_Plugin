@@ -63,18 +63,38 @@ public final class MagicDDModule: GnoixModule {
                                 Label("返回", systemImage: "chevron.left")
                             }
                         }
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                Label("首页", systemImage: "house")
+                        // .visibilityPriority is iOS 27+ only (WWDC26);
+                        // the plugin still targets iOS 16, so it must live
+                        // behind #available or the build fails with
+                        // "'visibilityPriority' is only available in iOS
+                        // 27.0 or newer" (Build #94, Package plugin, exit 65).
+                        // On iOS 27 首页/历史 stay visible longest; below
+                        // that the same items appear without a priority.
+                        if #available(iOS 27, *) {
+                            ToolbarItem {
+                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                    Label("首页", systemImage: "house")
+                                }
+                            }
+                            .visibilityPriority(.high)
+                            ToolbarItem {
+                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                    Label("历史", systemImage: "clock.arrow.circlepath")
+                                }
+                            }
+                            .visibilityPriority(.high)
+                        } else {
+                            ToolbarItem {
+                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                    Label("首页", systemImage: "house")
+                                }
+                            }
+                            ToolbarItem {
+                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                    Label("历史", systemImage: "clock.arrow.circlepath")
+                                }
                             }
                         }
-                        .visibilityPriority(.high)
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                Label("历史", systemImage: "clock.arrow.circlepath")
-                            }
-                        }
-                        .visibilityPriority(.high)
                         ToolbarItem {
                             Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
                                 Label("图库", systemImage: "photo")
