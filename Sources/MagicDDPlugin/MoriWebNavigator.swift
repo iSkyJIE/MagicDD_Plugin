@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import WebKit
 
@@ -20,13 +21,24 @@ import WebKit
 // sub-pages). The native back button clicks the visible one; if none is
 // visible it returns to the home page; only if the web view itself has
 // back/forward history (it normally does not) it uses goBack().
+//
+// The back button is dynamic (canGoBack): the toolbar shows it only when
+// the page has somewhere to go back to. The web app never tells native
+// code when it navigates (in-page navigation fires no event the bridge
+// sees), so the state is re-read from the page on a short poll plus
+// right after every native-driven navigation.
 
 @MainActor
-public final class MoriWebNavigator {
+public final class MoriWebNavigator: ObservableObject {
 
     public static let shared = MoriWebNavigator()
 
+    /// Whether the native back button should be shown. True when the web
+    /// app has somewhere to go back to; false on the home page.
+    @Published public var canGoBack = false
+
     private weak var webView: WKWebView?
+    private var pollTimer: Timer?
 
     private init() {}
 
@@ -34,7 +46,47 @@ public final class MoriWebNavigator {
     /// Capacitor bridge has created the WKWebView. Weak: the view
     /// controller owns the web view, this only borrows it.
     public func attach(webView: WKWebView?) {
+        pollTimer?.invalidate()
+        pollTimer = nil
         self.webView = webView
+        refreshCanGoBack()
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            self?.refreshCanGoBack()
+        }
+    }
+
+    /// Re-read the back state from the page: a visible in-page back
+    /// button, or a main page other than home. Web-view history counts
+    /// too (it normally has none — Mori is a SPA).
+    public func refreshCanGoBack() {
+        guard let webView = webView else {
+            canGoBack = false
+            return
+        }
+        let js = """
+        (() => {
+          const buttons = document.querySelectorAll('.tool-view-back-btn, .back-btn-settings');
+          for (const button of buttons) {
+            if (button.offsetParent !== null) { return true; }
+          }
+          const active = document.querySelector('.nav-item.active');
+          if (active && active.getAttribute('data-page') !== 'home') { return true; }
+          return false;
+        })()
+        """
+        webView.evaluateJavaScript(js) { [weak self] result, _ in
+            guard let self = self else { return }
+            self.canGoBack = (result as? Bool) == true || (self.webView?.canGoBack == true)
+        }
+    }
+
+    /// Re-check shortly after a navigation, once the DOM has settled.
+    /// The poll would catch it anyway; this just makes the button
+    /// appear/disappear promptly after a menu tap or a back tap.
+    private func scheduleRefresh() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            self?.refreshCanGoBack()
+        }
     }
 
     /// Switch to one of Mori's five main pages: home, gallery, tools,
@@ -47,6 +99,7 @@ public final class MoriWebNavigator {
         document.querySelector('.nav-item[data-page="PAGE"]')?.click();
         """.replacingOccurrences(of: "PAGE", with: page)
         webView?.evaluateJavaScript(js, completionHandler: nil)
+        scheduleRefresh()
     }
 
     /// Mori's back, in order: (1) click the visible in-page back button
@@ -73,5 +126,6 @@ public final class MoriWebNavigator {
                 self.webView?.goBack()
             }
         }
+        scheduleRefresh()
     }
 }
