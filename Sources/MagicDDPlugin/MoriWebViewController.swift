@@ -98,6 +98,13 @@ public final class MoriWebViewController: CAPBridgeViewController {
             bridge.registerPluginInstance(NativeBiometricPlugin())
         }
 
+        // The native navigation bar (see MagicDDModule) drives the web app
+        // through MoriWebNavigator; hand it the live web view. self.webView
+        // is set by prepareWebView() before capacitorDidLoad() runs.
+        if let webView = self.webView {
+            MoriWebNavigator.shared.attach(webView: webView)
+        }
+
         // window.MoriMainBridge (sniffer, save-to-camera-roll) + the
         // moriNativeBridge message handler, ported from Mori's AppDelegate.
         MoriBridgeManager.shared.attach(to: self)
