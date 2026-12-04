@@ -21,7 +21,7 @@
 # Documents/Plugins that contains manifest.json, and its importer accepts
 # .zip files, so the short name works for both manual copy and host import.
 # (Verified against Gnoix ModulePluginLoader.discover/installPlugin,
-#  2026-12-03.)
+# 2026-12-03.)
 #
 # The Capacitor pods link statically INTO MagicDDPlugin.framework
 # (Podfile: use_frameworks! :linkage => :static) — except IONFilesystemLib,
@@ -43,7 +43,7 @@ fi
 GNOIX_PATH="${GNOIX_PATH:-$HOME/workspace/Gnoix}"
 if [[ ! -d "$GNOIX_PATH" ]]; then
   echo "error: GNOIX_PATH does not exist: $GNOIX_PATH" >&2
-  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \"$GNOIX_PATH\"" >&2
+  echo "Clone the host repo first: git clone https://github.com/iSkyJIE/Gnoix \\"$GNOIX_PATH\"" >&2
   exit 1
 fi
 if [[ ! -d "$GNOIX_PATH/GnoixPluginKit.framework" && ! -d "$GNOIX_PATH/build/GnoixPluginKit.framework" ]]; then
