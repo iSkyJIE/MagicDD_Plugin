@@ -16,13 +16,17 @@ import SwiftUI
 // so the bridge also reads the three stored values once the page is up
 // (MoriBridgeManager.readThemeSettings).
 //
-// The bar color is the accent's page background (--bg-color from
-// public/css/variables.css), at the glass opacity (--glass-bg-opacity
-// from the same file: off 1, subtle 0.92, deep 0.84). A solid color when
-// glass is off, a translucent theme-colored bar when it is on — the
-// content behind shows through dimmed, the way Mori's own glass
-// surfaces do. This deliberately replaces the fixed .regularMaterial:
-// a material is always system-tinted, it can never be the theme color.
+// The bar color is the accent's visible tint (--primary-container
+// from public/css/variables.css), at the glass opacity
+// (--glass-bg-opacity from the same file: off 1, subtle 0.92,
+// deep 0.84). A solid tint when glass is off, a translucent tinted
+// bar when it is on — the content behind shows through dimmed, the
+// way Mori's own glass surfaces do. This deliberately replaces the
+// fixed .regularMaterial: a material is always system-tinted, it can
+// never be the theme color. (The first version used --bg-color here,
+// but every accent's --bg-color is near-white, so the bar still read
+// as plain white. --primary-container is the color the palette cards
+// actually show.)
 
 @MainActor
 public final class NavBarTheme: ObservableObject {
@@ -42,18 +46,18 @@ public final class NavBarTheme: ObservableObject {
 
     private init() {}
 
-    /// Page background per accent, from public/css/variables.css:
-    /// light is the [data-accent] --bg-color, dark is the
-    /// [data-theme="dark"][data-accent] --bg-color.
+    /// Accent tint per accent, from public/css/variables.css:
+    /// light is the [data-accent] --primary-container, dark is the
+    /// [data-theme="dark"][data-accent] --primary-container.
     private static let bgColors: [String: (light: String, dark: String)] = [
-        "default": ("#fffbf2", "#161513"),
-        "mint": ("#f4fbf8", "#101715"),
-        "olive": ("#f8fbf2", "#141710"),
-        "rose": ("#fdf7f8", "#191214"),
-        "ocean": ("#f3f8fc", "#0f151b"),
-        "lavender": ("#f7f5fc", "#14121b"),
-        "amber": ("#fcf7f2", "#18130f"),
-        "slate": ("#f5f7f9", "#111417"),
+        "default": ("#e6e1d3", "#2e2c27"),
+        "mint": ("#b9e8d7", "#1f4f40"),
+        "olive": ("#d2ea9c", "#394d0e"),
+        "rose": ("#ffd9de", "#6b2934"),
+        "ocean": ("#cce5fa", "#164266"),
+        "lavender": ("#e1d9fc", "#3d2f78"),
+        "amber": ("#ffdcc2", "#66340c"),
+        "slate": ("#d3e0ea", "#293945"),
     ]
 
     /// Glass opacity, from --glass-bg-opacity in variables.css.
@@ -65,7 +69,7 @@ public final class NavBarTheme: ObservableObject {
         }
     }
 
-    /// The toolbar background: the current accent's page background at
+    /// The toolbar background: the current accent's visible tint at
     /// the current glass opacity. Unknown accents fall back to default.
     public var toolbarBackground: Color {
         let entry = Self.bgColors[accent] ?? Self.bgColors["default"]!
