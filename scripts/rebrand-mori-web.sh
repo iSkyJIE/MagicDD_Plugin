@@ -345,7 +345,7 @@ duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner sc
 }
 
 /* The native navigation bar already provides the top structure, and the
-   page is short, so Mori's roomy container padding reads as blank bands
+   page is short, so the web app's container padding reads as blank bands
    top and bottom (a native page like Novel has none). Shrink the fixed
    part of the padding at every width; the safe-area part stays so the
    content still clears the status bar, the home indicator and the fixed
