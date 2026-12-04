@@ -70,6 +70,16 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$PLUGIN_DIR"
 
 echo "==> Building MagicDDPlugin.framework (iOS, generic)..."
+# The host Kit is built from SPM: Kingfisher is a STATIC SPM product, so
+# there is no Kingfisher.framework in the Kit products dir — only
+# libKingfisher.a + Kingfisher.swiftmodule. The plugin's Swift compiler
+# must resolve that transitive module (GnoixPluginKit's interface imports
+# Kingfisher), and Xcode 27's explicit-module scanning fails the build
+# without it ("missing required module 'Kingfisher'", Build #94/#95).
+# A framework search path (-F) cannot find a loose .swiftmodule, so pass
+# the Kit products dir as a Swift import path (-I) as well.
+echo "Kit products under GNOIX_PATH:"
+ls "$GNOIX_PATH"
 xcodebuild \
   -workspace MagicDDPlugin.xcworkspace \
   -scheme MagicDDPlugin \
@@ -77,7 +87,7 @@ xcodebuild \
   -destination "generic/platform=iOS" \
   -derivedDataPath "$BUILD_DIR/DerivedData" \
   CODE_SIGNING_ALLOWED=NO \
-  GNOIX_PATH="$GNOIX_PATH" \
+  GNOIX_PATH="$GNOIX_PATH" SWIFT_INCLUDE_PATHS="$GNOIX_PATH" \
   build
 
 FRAMEWORK="$BUILD_DIR/DerivedData/Build/Products/Release-iphoneos/MagicDDPlugin.framework"
