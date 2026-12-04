@@ -12,11 +12,22 @@ import GnoixPluginKit
 //
 // The root view is a SwiftUI NavigationStack so the module has a NATIVE
 // navigation bar (like the Novel reference plugin): the Duo's new
-// interface puts the menu there. The toolbar holds a back button
-// (leading) and a menu of Mori's five pages (trailing); both drive the
-// web app through MoriWebNavigator, which clicks the web app's own nav
-// items. The host does NOT wrap module views in a NavigationStack, so
-// the module must bring its own — see Gnoix ContentView.tabViewBody.
+// interface puts the menu there. The toolbar follows Apple's "Raise the
+// bar with iPhone Duo" (Tech Talk 111462) exactly:
+//   - The new bar is a VERTICAL rail on the side (outer display both
+//     orientations, inner display landscape); only the inner display in
+//     portrait keeps horizontal bars. It only moves for container-managed
+//     bars (NavigationStack/NavigationSplitView/TabView) built with the
+//     iOS 27.1+ SDK — custom-drawn bars (including Mori's HTML bottom
+//     nav) stay where the page puts them. That is why the menu must be a
+//     native toolbar, not web UI.
+//   - Back/Close goes at the top with .cancellationAction placement.
+//   - The five pages are individual ToolbarItems (symbol + title), NOT
+//     a custom ellipsis Menu: the ellipsis is reserved for the system's
+//     own overflow menu, and items overflow bottom-to-top by visibility
+//     priority. 首页/历史 are .high so they stay visible longest.
+//   - The host does NOT wrap module views in a NavigationStack, so the
+//     module must bring its own — see Gnoix ContentView.tabViewBody.
 
 @MainActor
 public final class MagicDDModule: GnoixModule {
@@ -45,32 +56,38 @@ public final class MagicDDModule: GnoixModule {
                     .navigationTitle("魔力")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .navigationBarLeading) {
+                        ToolbarItem(placement: .cancellationAction) {
                             Button {
                                 MoriWebNavigator.shared.goBack()
                             } label: {
                                 Label("返回", systemImage: "chevron.left")
                             }
                         }
-                        ToolbarItem(placement: .navigationBarTrailing) {
-                            Menu {
-                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                    Label("首页", systemImage: "house")
-                                }
-                                Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
-                                    Label("图库", systemImage: "photo")
-                                }
-                                Button { MoriWebNavigator.shared.go(to: "tools") } label: {
-                                    Label("工具箱", systemImage: "wrench.and.screwdriver")
-                                }
-                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                    Label("历史", systemImage: "clock.arrow.circlepath")
-                                }
-                                Button { MoriWebNavigator.shared.go(to: "settings") } label: {
-                                    Label("设置", systemImage: "gear")
-                                }
-                            } label: {
-                                Label("菜单", systemImage: "ellipsis.circle")
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                Label("首页", systemImage: "house")
+                            }
+                        }
+                        .visibilityPriority(.high)
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                        .visibilityPriority(.high)
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
+                                Label("图库", systemImage: "photo")
+                            }
+                        }
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "tools") } label: {
+                                Label("工具箱", systemImage: "wrench.and.screwdriver")
+                            }
+                        }
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "settings") } label: {
+                                Label("设置", systemImage: "gear")
                             }
                         }
                     }
