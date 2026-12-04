@@ -352,20 +352,23 @@ duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner sc
   }
 }
 
-/* The native navigation bar already provides the top structure, and the
-   page is short, so the web app's roomy container padding reads as blank
-   bands top and bottom (a native page like Novel has none). Shrink the
-   fixed part of the padding at every width; the safe-area part stays so
-   the content still clears the status bar, the home indicator and the
-   host's floating tab bar at the bottom. The HTML bottom nav is hidden
-   (see above), so there is no HTML nav left to clear. */
+/* The web view is full-bleed: it runs edge to edge, underneath the
+top navigation bar and the host's floating tab bar, the way the
+reference plugin does. Both bars are translucent, so the page
+sliding underneath them shows through as frosted glass — that is
+the look. The padding below is therefore zero: the content must
+NOT be pushed in from the top or the bottom, or the bars would
+have nothing underneath them to blur and the screen would show
+blank bands instead. The HTML bottom nav is hidden (see above),
+so there is no HTML nav left to clear. */
 .bottom-nav {
   display: none !important;
-}
-.app-container {
-  padding-top: calc(12px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
-}
+  }
+  .app-container {
+    padding-top: 0;
+      padding-bottom: 0;
+      }
+
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
