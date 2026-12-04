@@ -150,17 +150,23 @@ private struct MagicDDRootView: View {
                         }
                     }
                 }
-                // Novel-faithful full-bleed: the web view fills the whole
-                // screen and its content scrolls under the native nav bar
-                // and the host tab bar, so both bars blur the page behind
-                // them (frosted glass, like Novel's books under its bars).
-                // The web view's contentInset is .never, so the page starts
-                // at the top edge under the bars instead of leaving a blank
-                // band above the content.
-                .ignoresSafeArea()
-                // Frosted nav bar: ultra-thin material, so the bar always
-                // blurs the page behind it instead of showing a solid bar.
-                .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+                // Novel-faithful full-bleed, top and bottom only: the web
+                // view fills the screen vertically and its content scrolls
+                // under the native nav bar and the host tab bar, so both
+                // bars blur the page behind them (frosted glass, like
+                // Novel's books under its bars). The side edges are NOT
+                // ignored — the web view stays inset horizontally so the
+                // content never slides under the Duo side rail (the rail
+                // is a navigation bar, not a frosted overlay; content
+                // under it would be hidden, not blurred). The web view's
+                // contentInset is .never, so the page starts at the top
+                // edge under the bars instead of leaving a blank band.
+                .ignoresSafeArea(edges: [.top, .bottom])
+                // Frosted nav bar: regular material, so the bar visibly
+                // blurs the page behind it instead of showing a solid
+                // bar. (ultraThinMaterial was too translucent over the
+                // page's uniform background and read as no frost at all.)
+                .toolbarBackground(.regularMaterial, for: .navigationBar)
         }
         // The stack's frame extends into the safe area and its #fffbf2
         // background paints behind the web view, so no band ever shows
