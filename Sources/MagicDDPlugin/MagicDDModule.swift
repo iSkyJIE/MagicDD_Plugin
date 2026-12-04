@@ -94,8 +94,7 @@ private struct MagicDDRootView: View {
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if navigator.canGoBack {
-                        
+                    if navigator.canGoBack {                        
                         ToolbarItem(placement: .cancellationAction) {
                             Button {
                                 MoriWebNavigator.shared.goBack()
