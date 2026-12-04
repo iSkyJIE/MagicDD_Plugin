@@ -25,7 +25,7 @@
 	<!-- Gnoix host contract (read by ModulePluginLoader.readEmbeddedManifest):
 	     an embedded framework is recognised by these GnoixPlugin* keys. -->
 	<key>GnoixPluginID</key>
-	<string>com.gnoix.plugin.magicdd</string>
+	<string>magicdd</string>
 	<key>GnoixPluginEntryClass</key>
 	<string>MagicDDPluginEntry</string>
 	<key>GnoixPluginName</key>
