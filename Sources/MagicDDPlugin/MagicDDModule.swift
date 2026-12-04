@@ -90,10 +90,12 @@ private struct MagicDDRootView: View {
     var body: some View {
         NavigationStack {
             MoriWebView(context: context)
+                .ignoresSafeArea()
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     if navigator.canGoBack {
+                        
                         ToolbarItem(placement: .cancellationAction) {
                             Button {
                                 MoriWebNavigator.shared.goBack()
