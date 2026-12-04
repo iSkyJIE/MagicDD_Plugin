@@ -368,7 +368,6 @@ so there is no HTML nav left to clear. */
     padding-top: 0;
       padding-bottom: 0;
       }
-
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
