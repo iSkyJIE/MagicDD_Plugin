@@ -28,10 +28,11 @@
 #      reportBug/requestFeature/waChannel listeners; app.js guide channel
 #      listener). No more requests to api.github.com/repos/coflyn/Mori:
 #      autoCheckUpdate() is deleted, checkUpdate() has no caller left.
-#   3. iPhone Duo: css/duo.css keeps the phone-column web app as it is —
-#      the 500px centered column is NOT widened and the grids get NO extra
-#      columns (stretching the interface to fill the screen is wrong on
-#      Duo); the page background fills the sides. The HTML bottom nav is
+#   3. iPhone Duo: css/duo.css makes the web app fluid — the container
+#      has no fixed 500px cap (a fixed column leaves a big empty area
+#      on the wide unfolded screen) and the grids gain columns as the
+#      viewport widens (2 / 3 / 4), so the extra width is filled with
+#      more items, not by stretching the items. The HTML bottom nav is
 #      hidden at every width (the native toolbar is the menu; the HTML nav
 #      sits behind the host tab bar).
 #
@@ -314,13 +315,15 @@ delete_brace_block(pub / "js" / "app.js",
 
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
-duo_css = """/* MagicDD — no stretching. The web app is a phone-column design
-   (500px, centered); on a wide screen it stays that way and the page
-   background fills the sides — exactly how the app behaves on a wide
-   screen by itself. The column is NOT widened and the grids are NOT
-   given extra columns: stretching the interface to fill the screen is
-   wrong on Duo. The floating buttons already anchor to the column edge
-   in the app's own CSS, so they need no override here.
+duo_css = """/* MagicDD — dynamic width. The web app uses the width it is given:
+   the container is fluid (no fixed 500px cap) so a wide screen does
+   not leave a big empty area on the sides. The grids gain columns as
+   the viewport widens — 2 columns on a narrow phone screen, 3 on a
+   medium width, 4 on the wide unfolded screen — so the extra width is
+   filled with more items, not by stretching the items themselves.
+   The floating buttons anchor to the viewport edge now that the
+   container is full-width; the app's own column-edge formula would
+   leave them floating inside the content on a wide screen.
    The HTML bottom nav is hidden at every width: the native toolbar is
    the menu now, the HTML nav sits behind the host tab bar, and its
    middle button is what a swipe near the bottom can hit by accident. */
@@ -335,13 +338,53 @@ duo_css = """/* MagicDD — no stretching. The web app is a phone-column design
 .bottom-nav {
   display: none !important;
 }
-/* Restored to the #103 padding: the web view is inset by the safe area
-   again (no ignoresSafeArea on content — the full-bleed frame let the
-   page slide under the Duo rail), so the page needs its own env()
-   padding to clear the status bar, home indicator and host tab bar. */
+/* Fluid container: no fixed 500px cap. The web view is inset by the
+   safe area, so filling its width stays clear of the Duo rail. */
 .app-container {
+  max-width: 100%;
   padding-top: calc(12px + env(safe-area-inset-top, 0px));
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+}
+/* Platform grid: more columns as the viewport widens, items stay the
+   same size. 2 columns narrow, 3 at medium width, 4 on the wide
+   unfolded screen. */
+@media (min-width: 550px) {
+  .platform-chips {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (min-width: 750px) {
+  .platform-chips {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+/* Gallery grid: the app already goes to 3 columns at 480px; add a
+   fourth column on the wide unfolded screen. */
+@media (min-width: 750px) {
+  .gallery-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+/* Tools list: two columns on a wide screen so the list does not run
+   as one long narrow column with a big empty area beside it. */
+@media (min-width: 700px) {
+  .tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+}
+/* Floating buttons: anchor to the viewport edge. The container is
+   full-width now, so the column-edge formula would put them inside
+   the content on a wide screen. */
+.mori-fab-actions {
+  right: 20px;
+}
+.mori-left-nav {
+  left: 20px;
+}
+.download-bubble-container {
+  left: 16px;
 }
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
