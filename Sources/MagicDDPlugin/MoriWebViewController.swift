@@ -103,14 +103,15 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // is set by prepareWebView() before capacitorDidLoad() runs.
         if let webView = self.webView {
             MoriWebNavigator.shared.attach(webView: webView)
-            // Only the white strips: the frame is full-bleed (the view
-            // ignores the safe area) so the page background reaches the
-            // screen edges, while the FOREGROUND content stays inset by
-            // the safe area — leaving room for the Duo status bar and
-            // the host tab bar, per Apple's Duo design docs. The inset
-            // bands show the scroll view's own background, not the page
-            // body, so paint them the page color #fffbf2 or they stay white.
-            webView.scrollView.contentInsetAdjustmentBehavior = .automatic
+            // Duo-correct: the web view does NOT ignore the safe area
+            // (see MagicDDModule) — its frame stays inset so content
+            // never slides under the Duo rail. The inset bands are painted
+            // #fffbf2 by the module's background layer; the web view and
+            // its scroll view are painted the same page color here so no
+            // pure-white edge ever shows. Content inset stays at
+            // Capacitor's default (.never): the page's own env() padding
+            // in duo.css handles the safe area, and .automatic would
+            // double-inset it.
             webView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
             webView.scrollView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
         }

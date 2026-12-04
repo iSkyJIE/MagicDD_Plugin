@@ -90,7 +90,6 @@ private struct MagicDDRootView: View {
     var body: some View {
         NavigationStack {
             MoriWebView(context: context)
-                .ignoresSafeArea()
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -152,7 +151,17 @@ private struct MagicDDRootView: View {
                     }
                 }
         }
-        .ignoresSafeArea()
+        // Duo-correct background: ONLY the background goes full-bleed.
+        // This page-color layer reaches the screen edges so the safe-area
+        // bands (Duo rail, status bar, tab bar) read #fffbf2 instead of
+        // the host's pure white. Foreground content stays inset by the
+        // safe area and never slides under the Duo rail — Apple's rule is
+        // backgrounds may extend under bars while foreground content
+        // stays inset by the safe area.
+        .background(
+            Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
+                .ignoresSafeArea()
+        )
     }
 }
 

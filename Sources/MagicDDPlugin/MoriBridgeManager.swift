@@ -25,18 +25,25 @@ import Photos
 final class MoriBridgeManager: NSObject, WKScriptMessageHandler {
     static let shared = MoriBridgeManager()
     private weak var bridgeViewController: CAPBridgeViewController?
-    private var hasAttached = false
+    // The web view the handler + user script are wired into. Each
+    // WKWebView has its own userContentController, so a new web view
+    // (new view controller, e.g. after switching Gnoix containers and
+    // back) needs wiring again; a one-time flag blocked that and the new
+    // web view never got window.MoriMainBridge.
+    private weak var attachedWebView: WKWebView?
 
     /// Wire the `moriNativeBridge` message handler and the
     /// window.MoriMainBridge user script into the bridge web view.
-    /// Called once, from MoriWebViewController.capacitorDidLoad().
-    /// At that point loadView has already created the web view, so no
-    /// view forcing is needed (unlike Mori's AppDelegate attach path).
+    /// Called from MoriWebViewController.capacitorDidLoad(). At that point
+    /// loadView has already created the web view, so no view forcing is
+    /// needed (unlike Mori's AppDelegate attach path). Re-runs when the
+    /// view controller is recreated — same web view is skipped, a new one
+    /// is wired.
     func attach(to vc: CAPBridgeViewController) {
         self.bridgeViewController = vc
         guard let webView = vc.webView else { return }
-        guard !hasAttached else { return }
-        hasAttached = true
+        guard attachedWebView !== webView else { return }
+        attachedWebView = webView
 
         webView.configuration.userContentController.add(self, name: "moriNativeBridge")
 
