@@ -103,6 +103,14 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // is set by prepareWebView() before capacitorDidLoad() runs.
         if let webView = self.webView {
             MoriWebNavigator.shared.attach(webView: webView)
+            // Capacitor defaults the scroll view to .never, so the page
+            // never gets the system safe area and the content slides
+            // under the status bar at the top and the host tab bar at
+            // the bottom. .automatic insets the scrollable content by
+            // the real safe area instead; the page CSS must therefore
+            // use fixed padding only (see duo.css) and not add the
+            // safe area a second time through env().
+            webView.scrollView.contentInsetAdjustmentBehavior = .automatic
         }
 
         // window.MoriMainBridge (sniffer, save-to-camera-roll) + the
