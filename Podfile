@@ -38,4 +38,15 @@ end
 
 post_install do |installer|
   assertDeploymentTarget(installer)
+  # Xcode 27.1 (SDK 27.1) only accepts deployment targets 15.0 and up,
+  # but the Capacitor podspecs still declare 14.0, so CocoaPods writes
+  # 14.0 into every Pods target and the build fails before compiling
+  # anything (Build #91 and #93, Package plugin step, exit code 65).
+  # Raise every Pods target to the same 16.0 floor the plugin target
+  # and the platform line above already use.
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0'
+    end
+  end
 end
