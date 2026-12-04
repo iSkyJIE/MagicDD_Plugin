@@ -18,6 +18,7 @@
 		400000000000000000000001 /* MoriWebViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000001 /* MoriWebViewController.swift */; };
 		400000000000000000000002 /* MoriBridgeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000002 /* MoriBridgeManager.swift */; };
 		400000000000000000000003 /* MoriSnifferViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000003 /* MoriSnifferViewController.swift */; };
+		400000000000000000000006 /* MoriWebNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000006 /* MoriWebNavigator.swift */; };
 		20000000000000000000000F /* GnoixPluginKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000011 /* GnoixPluginKit.framework */; };
 		400000000000000000000005 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 500000000000000000000005 /* WebKit.framework */; };
 		400000000000000000000004 /* MoriWeb in Resources */ = {isa = PBXBuildFile; fileRef = 500000000000000000000004 /* MoriWeb */; };
@@ -36,6 +37,7 @@
 		500000000000000000000001 /* MoriWebViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriWebViewController.swift; sourceTree = "<group>"; };
 		500000000000000000000002 /* MoriBridgeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriBridgeManager.swift; sourceTree = "<group>"; };
 		500000000000000000000003 /* MoriSnifferViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriSnifferViewController.swift; sourceTree = "<group>"; };
+		500000000000000000000006 /* MoriWebNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoriWebNavigator.swift; sourceTree = "<group>"; };
 		300000000000000000000011 /* GnoixPluginKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GnoixPluginKit.framework; path = "$(GNOIX_PATH)/GnoixPluginKit.framework"; sourceTree = SOURCE_ROOT; };
 		300000000000000000000012 /* GnoixPlugin-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GnoixPlugin-Info.plist"; sourceTree = "<group>"; };
 		500000000000000000000005 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
@@ -96,6 +98,7 @@
 				500000000000000000000001 /* MoriWebViewController.swift */,
 				500000000000000000000002 /* MoriBridgeManager.swift */,
 				500000000000000000000003 /* MoriSnifferViewController.swift */,
+				500000000000000000000006 /* MoriWebNavigator.swift */,
 			);
 			path = MagicDDPlugin;
 			sourceTree = "<group>";
@@ -204,6 +207,7 @@
 				400000000000000000000001 /* MoriWebViewController.swift in Sources */,
 				400000000000000000000002 /* MoriBridgeManager.swift in Sources */,
 				400000000000000000000003 /* MoriSnifferViewController.swift in Sources */,
+				400000000000000000000006 /* MoriWebNavigator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
