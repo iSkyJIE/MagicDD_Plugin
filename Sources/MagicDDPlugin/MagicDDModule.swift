@@ -14,7 +14,7 @@ import GnoixPluginKit
 public final class MagicDDModule: GnoixModule {
 
     public static let descriptor = GnoixModuleDescriptor(
-        id: "com.gnoix.plugin.magicdd",
+        id: "magicdd",
         title: "魔力",
         iconSystemName: "arrow.down.circle",
         order: 10,
@@ -62,7 +62,7 @@ public final class MagicDDModule: GnoixModule {
 public struct MoriWebView: UIViewControllerRepresentable {
     let context: GnoixModuleContext
 
-    public init(context: GnoixModuleContext) {
+    public init(context: Context) {
         self.context = context
     }
 
