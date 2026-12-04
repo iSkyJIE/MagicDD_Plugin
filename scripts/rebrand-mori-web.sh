@@ -28,12 +28,16 @@
 #      reportBug/requestFeature/waChannel listeners; app.js guide channel
 #      listener). No more requests to api.github.com/repos/coflyn/Mori:
 #      autoCheckUpdate() is deleted, checkUpdate() has no caller left.
-#   3. iPhone Duo: css/duo.css adds a @media (min-width: 600px) rule.
+#   3. iPhone Duo: css/duo.css adds a @media (min-width: 560px) rule.
 #      Outer screen (~466pt) stays on the base 500px phone column;
-#      unfolded inner screen (~626pt) widens the column to 600px, moves
-#      the FAB / left nav / download bubble / bottom nav to the new
-#      column edges, and shows 4 gallery columns. 500px and 600px are
-#      paired constants (base.css / layout.css vs duo.css) — change both.
+#      unfolded inner screen (~626pt, estimate — the real width is
+#      unverified) widens the column to 600px, moves the FAB / left
+#      nav / download bubble / bottom nav to the new column edges, and
+#      shows 4 gallery columns. The breakpoint is 560px, not 600px:
+#      600px sits exactly on the edge of the estimated inner width, so
+#      a few points of safe-area would silence the rule entirely.
+#      500px and 600px are paired constants (base.css / layout.css
+#      vs duo.css) — change both.
 #
 # What is deliberately NOT touched (invisible, and renaming would break
 # the bridge): bundle.js internals (__MoriCoreScrapers, MoriMainBridge,
@@ -315,11 +319,11 @@ delete_brace_block(pub / "js" / "app.js",
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner screen, iPad).
-   Outer screen (~466pt) stays on the base 500px phone column; at >=600pt
+   Outer screen (~466pt) stays on the base 500px phone column; at >=560px
    the column widens so the unfolded screen is used instead of floating a
    narrow column in the middle. Every 500px constant in base.css /
    layout.css is overridden here in pairs — if one changes, change both. */
-@media (min-width: 600px) {
+@media (min-width: 560px) {
   .app-container {
     max-width: 600px;
   }
