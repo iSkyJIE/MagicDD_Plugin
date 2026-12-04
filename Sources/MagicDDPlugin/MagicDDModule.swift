@@ -9,6 +9,14 @@ import GnoixPluginKit
 // bridge. Mori's interface, history, gallery, toolbox and settings all
 // live in the web app; there is no native re-implementation here, and no
 // separate settings view — the web app has its own settings page.
+//
+// The root view is a SwiftUI NavigationStack so the module has a NATIVE
+// navigation bar (like the Novel reference plugin): the Duo's new
+// interface puts the menu there. The toolbar holds a back button
+// (leading) and a menu of Mori's five pages (trailing); both drive the
+// web app through MoriWebNavigator, which clicks the web app's own nav
+// items. The host does NOT wrap module views in a NavigationStack, so
+// the module must bring its own — see Gnoix ContentView.tabViewBody.
 
 @MainActor
 public final class MagicDDModule: GnoixModule {
@@ -31,7 +39,43 @@ public final class MagicDDModule: GnoixModule {
 
     public func makeRootView(context: GnoixModuleContext) -> AnyView {
         lastContext = context
-        return AnyView(MoriWebView(context: context))
+        return AnyView(
+            NavigationStack {
+                MoriWebView(context: context)
+                    .navigationTitle("魔力")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button {
+                                MoriWebNavigator.shared.goBack()
+                            } label: {
+                                Label("返回", systemImage: "chevron.left")
+                            }
+                        }
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Menu {
+                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                    Label("首页", systemImage: "house")
+                                }
+                                Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
+                                    Label("图库", systemImage: "photo")
+                                }
+                                Button { MoriWebNavigator.shared.go(to: "tools") } label: {
+                                    Label("工具箱", systemImage: "wrench.and.screwdriver")
+                                }
+                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                    Label("历史", systemImage: "clock.arrow.circlepath")
+                                }
+                                Button { MoriWebNavigator.shared.go(to: "settings") } label: {
+                                    Label("设置", systemImage: "gear")
+                                }
+                            } label: {
+                                Label("菜单", systemImage: "ellipsis.circle")
+                            }
+                        }
+                    }
+            }
+        )
     }
 
     /// No native settings view: settings live inside the Mori web app.
