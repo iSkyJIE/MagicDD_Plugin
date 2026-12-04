@@ -3,6 +3,11 @@ name: Build
 on:
   push:
     branches: [main]
+    # Docs-only commits do not need a build (README / BUILD_SPEC / docs/).
+    # A commit that touches code AND docs still triggers, as intended.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
   workflow_dispatch:
 
@@ -185,6 +190,14 @@ jobs:
           # current main-branch copy from upstream and validate it before
           # building; the plugin shows a blank page without it.
           bash scripts/fetch-mori-web.sh
+      - name: Rebrand web app as MagicDD
+        run: |
+          # Brand the staged web app MagicDD (魔力), delete the contact /
+          # about pages, and add the iPhone Duo wide-screen CSS. The
+          # script fails loudly if upstream drifted; without it the
+          # plugin would ship Mori branding and the developer's contact
+          # links. package-plugin.sh re-checks the rebrand before zipping.
+          bash scripts/rebrand-mori-web.sh
       - name: Package plugin
         env:
           GNOIX_PATH: ${{ github.workspace }}/Gnoix
@@ -198,9 +211,9 @@ jobs:
           # `./scripts/package-plugin.sh` fails with "Permission denied"
           # (Gnoix_Plugin run #34). `bash` does not need the executable bit.
           GNOIX_PATH="$KIT_DIR" bash scripts/package-plugin.sh
-      - name: Upload .gnoixplugin
+      - name: Upload MagicDD
         uses: actions/upload-artifact@v4
         with:
-          name: MagicDD-gnoixplugin
-          path: build/*.gnoixplugin.zip
+          name: MagicDD
+          path: build/MagicDD.zip
           retention-days: 14
