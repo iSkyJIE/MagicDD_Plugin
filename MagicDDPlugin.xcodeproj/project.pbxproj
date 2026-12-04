@@ -255,6 +255,13 @@
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(GNOIX_PATH)",
+// GnoixPluginKit exposes Kingfisher types in its public
+// interface, so the Swift compiler must resolve the
+// Kingfisher module when building this target. The host
+// build puts Kingfisher.framework in a Kingfisher/
+// subfolder of the products dir (Build #94, Package
+// plugin step, exit code 65 without this path).
+"$(GNOIX_PATH)/Kingfisher",
 				);
 				INFOPLIST_FILE = "GnoixPlugin-Info.plist";
 				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
@@ -288,6 +295,13 @@
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"$(GNOIX_PATH)",
+// GnoixPluginKit exposes Kingfisher types in its public
+// interface, so the Swift compiler must resolve the
+// Kingfisher module when building this target. The host
+// build puts Kingfisher.framework in a Kingfisher/
+// subfolder of the products dir (Build #94, Package
+// plugin step, exit code 65 without this path).
+"$(GNOIX_PATH)/Kingfisher",
 				);
 				INFOPLIST_FILE = "GnoixPlugin-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
