@@ -150,15 +150,21 @@ private struct MagicDDRootView: View {
                         }
                     }
                 }
+                // Novel-faithful full-bleed: the web view fills the whole
+                // screen and its content scrolls under the native nav bar
+                // and the host tab bar, so both bars blur the page behind
+                // them (frosted glass, like Novel's books under its bars).
+                // The web view's contentInset is .never, so the page starts
+                // at the top edge under the bars instead of leaving a blank
+                // band above the content.
+                .ignoresSafeArea()
+                // Frosted nav bar: ultra-thin material, so the bar always
+                // blurs the page behind it instead of showing a solid bar.
+                .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         }
-        // The stack's FRAME extends into the safe area so the background
-        // below can paint the bands (Duo rail, status bar, tab bar)
-        // #fffbf2 instead of the host's pure white. The web view inside
-        // does NOT ignore the safe area, so it stays inset and content
-        // never slides under the Duo rail — Apple's rule is backgrounds
-        // may extend under bars while foreground content stays inset by
-        // the safe area. (#107 showed the web view frame does not move
-        // when only the stack ignores the safe area.)
+        // The stack's frame extends into the safe area and its #fffbf2
+        // background paints behind the web view, so no band ever shows
+        // the host's pure white.
         .ignoresSafeArea()
         .background(
             Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
