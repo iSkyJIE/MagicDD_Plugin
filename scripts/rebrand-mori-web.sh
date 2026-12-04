@@ -29,14 +29,14 @@
 #      listener). No more requests to api.github.com/repos/coflyn/Mori:
 #      autoCheckUpdate() is deleted, checkUpdate() has no caller left.
 #   3. iPhone Duo: css/duo.css adapts the phone-column web app to the
-#      wide screens. At >=560px the column goes fluid (up to 1200px),
-#      the home platform grid gains a column (4 at >=900px), the FAB /
-#      left nav / download bubble anchor to the viewport edges, and
-#      the gallery shows 4 columns. The HTML bottom nav is hidden at
-#      every width (the native toolbar is the menu; the HTML nav sits
-#      behind the host tab bar). The breakpoint is 560px, not 600px:
-#      600px sits exactly on the edge of the estimated inner width, so
-#      a few points of safe-area would silence the rule entirely.
+#      wide screens. The column is fluid at every width (up to 1200px),
+#      grids use even column counts only (4 on wide screens, 2 in the
+#      480-559px window) so no column straddles the fold, the FAB /
+#      left nav / download bubble anchor to the viewport edges plus the
+#      safe area on each side, and the gallery shows 4 columns on wide
+#      screens. The HTML bottom nav is hidden at every width (the
+#      native toolbar is the menu; the HTML nav sits behind the host
+#      tab bar). No device-width breakpoint is assumed.
 #
 # What is deliberately NOT touched (invisible, and renaming would break
 # the bridge): bundle.js internals (__MoriCoreScrapers, MoriMainBridge,
@@ -320,35 +320,40 @@ print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner screen, iPad).
    The web app is a phone-column design (500px); on a wide screen that
    leaves blank bands on both sides, while a native page fills the width.
-   At >=560px the column goes fluid (up to 1200px) so the content uses
-   the screen, the home platform grid gains a column, and the floating
-   buttons anchor to the viewport edges instead of the old column.
-   The HTML bottom nav is hidden at every width: the native toolbar is
-   the menu now, the HTML nav sits behind the host tab bar, and its
-   middle button is what a swipe near the bottom can hit by accident. */
+   The column is fluid at every width (up to 1200px for readability), so
+   no device-width breakpoint is assumed. Grids use even column counts
+   only, so no column straddles the fold line on the unfolded inner
+   screen, with a wider gap there. The floating buttons anchor to the
+   viewport edges plus the safe area on each side separately. The HTML
+   bottom nav is hidden at every width: the native toolbar is the menu
+   now, the HTML nav sits behind the host tab bar, and its middle button
+   is what a swipe near the bottom can hit by accident. */
+.app-container {
+  max-width: min(1200px, 100%);
+}
 @media (min-width: 560px) {
-  .app-container {
-    max-width: 1200px;
-  }
   .platform-chips {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
   }
   .mori-fab-actions {
-    right: 20px;
+    right: max(20px, env(safe-area-inset-right));
   }
   .mori-left-nav {
-    left: 20px;
+    left: max(20px, env(safe-area-inset-left));
   }
   .download-bubble-container {
-    left: 20px !important;
+    left: max(20px, env(safe-area-inset-left)) !important;
   }
   .gallery-grid {
     grid-template-columns: repeat(4, 1fr);
   }
+  .platform-chips, .gallery-grid {
+    column-gap: 16px;
+  }
 }
-@media (min-width: 900px) {
-  .platform-chips {
-    grid-template-columns: repeat(4, 1fr);
+@media (min-width: 480px) and (max-width: 559px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
@@ -356,11 +361,11 @@ duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner sc
 top navigation bar and the host's floating tab bar, the way the
 reference plugin does. Both bars are translucent, so the page
 sliding underneath them shows through as frosted glass — that is
-the look. The padding below is therefore zero: the content must
-NOT be pushed in from the top or the bottom, or the bars would
-have nothing underneath them to blur and the screen would show
-blank bands instead. The HTML bottom nav is hidden (see above),
-so there is no HTML nav left to clear. */
+the look. The padding below is therefore zero: the scroll view
+already insets the foreground content by the safe area (see the
+native controller), so CSS padding here would count it twice and
+push the content in too far. The HTML bottom nav is hidden (see
+above), so there is no HTML nav left to clear. */
 .bottom-nav {
   display: none !important;
   }
