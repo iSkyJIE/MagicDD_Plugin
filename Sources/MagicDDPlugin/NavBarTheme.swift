@@ -17,16 +17,13 @@ import SwiftUI
 // (MoriBridgeManager.readThemeSettings).
 //
 // The bar color is the accent's visible tint (--primary-container
-// from public/css/variables.css), at the glass opacity
-// (--glass-bg-opacity from the same file: off 1, subtle 0.92,
-// deep 0.84). A solid tint when glass is off, a translucent tinted
-// bar when it is on — the content behind shows through dimmed, the
-// way Mori's own glass surfaces do. This deliberately replaces the
-// fixed .regularMaterial: a material is always system-tinted, it can
-// never be the theme color. (The first version used --bg-color here,
-// but every accent's --bg-color is near-white, so the bar still read
-// as plain white. --primary-container is the color the palette cards
-// actually show.)
+// from public/css/variables.css), solid. The glassmorphism setting
+// (mori_glassmorphism) is a card effect in Mori — it styles the web
+// app's cards (.media-card, .history-item, .settings-list, ...) via
+// body.glass-* classes — it is not a nav bar setting, so the nav bar
+// does not borrow its opacity. (The first version used the glass
+// opacity here, which was the wrong place for it.) A solid tint keeps
+// the bar the exact palette color the user picked.
 
 @MainActor
 public final class NavBarTheme: ObservableObject {
@@ -60,21 +57,12 @@ public final class NavBarTheme: ObservableObject {
         "slate": ("#d3e0ea", "#293945"),
     ]
 
-    /// Glass opacity, from --glass-bg-opacity in variables.css.
-    private var glassOpacity: Double {
-        switch glass {
-        case "off": return 1.0
-        case "deep": return 0.84
-        default: return 0.92
-        }
-    }
-
-    /// The toolbar background: the current accent's visible tint at
-    /// the current glass opacity. Unknown accents fall back to default.
+    /// The toolbar background: the current accent's visible tint,
+    /// solid. Unknown accents fall back to default.
     public var toolbarBackground: Color {
         let entry = Self.bgColors[accent] ?? Self.bgColors["default"]!
         let hex = (theme == "dark") ? entry.dark : entry.light
-        return Color(hex: hex).opacity(glassOpacity)
+        return Color(hex: hex)
     }
 
     /// Apply one setting pushed from the web app (mori_accent,
