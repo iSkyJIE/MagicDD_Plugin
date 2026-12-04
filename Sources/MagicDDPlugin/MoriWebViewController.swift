@@ -103,13 +103,15 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // is set by prepareWebView() before capacitorDidLoad() runs.
         if let webView = self.webView {
             MoriWebNavigator.shared.attach(webView: webView)
-                        // Deliberately leave the scroll view on Capacitor's default
-            // (.never): the page must run edge to edge, underneath the
-            // translucent top bar and host tab bar, so the bars show the
-            // page behind them as frosted glass. Setting it to .automatic
-            // would inset the scrollable content by the safe area and
-            // push it back in from the top and bottom, which is the
-            // blank-band problem. The page CSS padding is zero (duo.css).
+            // Inset the FOREGROUND content by the safe area, so the
+            // header and the last card stay visible at rest and still
+            // slide under the translucent bars while scrolling (frosted
+            // glass). The web view frame itself is full-bleed (the view
+            // ignores the safe area), so the background still runs edge
+            // to edge; only the scrollable content is inset. CSS env()
+            // cannot do this: it knows the screen safe area but not the
+            // host tab bar height.
+            webView.scrollView.contentInsetAdjustmentBehavior = .automatic
         }
 
         // window.MoriMainBridge (sniffer, save-to-camera-roll) + the
