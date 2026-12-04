@@ -366,8 +366,10 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
   }
 }
 /* Tools list: two columns on a wide screen so the list does not run
-   as one long narrow column with a big empty area beside it. */
-@media (min-width: 700px) {
+   as one long narrow column with a big empty area beside it. The
+   breakpoint is 550px so the unfolded portrait screen (626px) also
+   gets two columns, not just the wide landscape screen. */
+@media (min-width: 550px) {
   .tools-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -377,8 +379,9 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
 /* History and settings are lists: on a wide screen they go two
    columns instead of one long stretched column, so the width is used
    by more items — no width cap anywhere (a cap would leave empty
-   areas on the sides) and no stretched rows. */
-@media (min-width: 700px) {
+   areas on the sides) and no stretched rows. The breakpoint is 550px
+   so the unfolded portrait screen (626px) also gets two columns. */
+@media (min-width: 550px) {
   .history-list {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
