@@ -151,13 +151,15 @@ private struct MagicDDRootView: View {
                     }
                 }
         }
-        // Duo-correct background: ONLY the background goes full-bleed.
-        // This page-color layer reaches the screen edges so the safe-area
-        // bands (Duo rail, status bar, tab bar) read #fffbf2 instead of
-        // the host's pure white. Foreground content stays inset by the
-        // safe area and never slides under the Duo rail — Apple's rule is
-        // backgrounds may extend under bars while foreground content
-        // stays inset by the safe area.
+        // The stack's FRAME extends into the safe area so the background
+        // below can paint the bands (Duo rail, status bar, tab bar)
+        // #fffbf2 instead of the host's pure white. The web view inside
+        // does NOT ignore the safe area, so it stays inset and content
+        // never slides under the Duo rail — Apple's rule is backgrounds
+        // may extend under bars while foreground content stays inset by
+        // the safe area. (#107 showed the web view frame does not move
+        // when only the stack ignores the safe area.)
+        .ignoresSafeArea()
         .background(
             Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
                 .ignoresSafeArea()
