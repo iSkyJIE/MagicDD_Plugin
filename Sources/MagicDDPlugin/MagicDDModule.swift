@@ -151,6 +151,9 @@ private struct MagicDDRootView: View {
                     }
                 }
         }
+        // Full-bleed: content runs under the translucent top bar and
+        // the host tab bar, like the reference plugin (frosted glass).
+        .ignoresSafeArea()
     }
 }
 
