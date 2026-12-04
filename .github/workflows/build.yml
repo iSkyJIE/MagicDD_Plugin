@@ -29,16 +29,33 @@ jobs:
   # Full plugin framework: needs macOS + Xcode + the Gnoix host checkout
   # for GnoixPluginKit. The plugin is NOT signed here (CODE_SIGNING_ALLOWED=NO);
   # the Gnoix host re-signs external plugins with its own certificate on load.
-  # NOTE: runs-on is macos-15-intel on purpose. The macOS arm64 pool has
-  # been capacity-starved since Nov 2026: macos-15 jobs get cancelled after
-  # ~15 min with "The job was not acquired by Runner of type hosted even
-  # after multiple attempts" without ever running (Build #72, attempts 1-2,
-  # 2026-12-03). macos-15-intel is a separate pool; the build is a generic
-  # iOS build (arm64 output) so the host CPU does not matter.
+  # NOTE: runs-on is xcode-27 on purpose. The Duo's new navigation bar
+  # is only used by binaries built with the iOS 27.1+ SDK (the Novel
+  # reference plugin ships Xcode 27.2 / SDK 27.2), and the xcode-27 image
+  # carries Xcode 27. The "Check Xcode version" step below fails loudly
+  # if the image's toolchain is older than 27.1. Capacity caveat: the
+  # macOS arm64 pool has been capacity-starved since Nov 2026 (Build #72
+  # was cancelled twice without ever running); if this job is cancelled
+  # the same way, that is the pool, not the code — re-run it.
   plugin-ios:
-    runs-on: macos-15-intel
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+      - name: Check Xcode version (SDK 27.1+ required)
+        run: |
+          # See the runs-on NOTE above: the Duo navigation bar needs a
+          # 27.1+ SDK. Fail loudly here if the toolchain is older instead
+          # of shipping a build that silently renders the legacy bar.
+          xcodebuild -version
+          VER=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+          echo "Xcode version: $VER"
+          MAJOR=${VER%%.*}
+          MINOR=${VER#*.}
+          MINOR=${MINOR%%.*}
+          if [ "$MAJOR" -lt 27 ] || { [ "$MAJOR" -eq 27 ] && [ "$MINOR" -lt 1 ]; }; then
+            echo "error: Xcode $VER is older than 27.1 — the Duo navigation bar needs SDK 27.1+" >&2
+            exit 1
+          fi
       - name: Check out Gnoix host (for GnoixPluginKit)
         uses: actions/checkout@v4
         with:
