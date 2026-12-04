@@ -22,6 +22,10 @@ import GnoixPluginKit
 //     nav) stay where the page puts them. That is why the menu must be a
 //     native toolbar, not web UI.
 //   - Back/Close goes at the top with .cancellationAction placement.
+//   - The back button is dynamic: it only appears when the web app has
+//     somewhere to go back to (MoriWebNavigator.canGoBack — a visible
+//     in-page back button, another main page than home, or web-view
+//     history). On the home page it stays hidden.
 //   - The five pages are individual ToolbarItems (symbol + title), NOT
 //     a custom ellipsis Menu: the ellipsis is reserved for the system's
 //     own overflow menu, and items overflow bottom-to-top by visibility
@@ -50,69 +54,7 @@ public final class MagicDDModule: GnoixModule {
 
     public func makeRootView(context: GnoixModuleContext) -> AnyView {
         lastContext = context
-        return AnyView(
-            NavigationStack {
-                MoriWebView(context: context)
-                    .navigationTitle("魔力")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button {
-                                MoriWebNavigator.shared.goBack()
-                            } label: {
-                                Label("返回", systemImage: "chevron.left")
-                            }
-                        }
-                        // .visibilityPriority is iOS 27+ only (WWDC26);
-                        // the plugin still targets iOS 16, so it must live
-                        // behind #available or the build fails with
-                        // "'visibilityPriority' is only available in iOS
-                        // 27.0 or newer" (Build #94, Package plugin, exit 65).
-                        // On iOS 27 首页/历史 stay visible longest; below
-                        // that the same items appear without a priority.
-                        if #available(iOS 27, *) {
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                    Label("首页", systemImage: "house")
-                                }
-                            }
-                            .visibilityPriority(.high)
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                    Label("历史", systemImage: "clock.arrow.circlepath")
-                                }
-                            }
-                            .visibilityPriority(.high)
-                        } else {
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                    Label("首页", systemImage: "house")
-                                }
-                            }
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                    Label("历史", systemImage: "clock.arrow.circlepath")
-                                }
-                            }
-                        }
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
-                                Label("图库", systemImage: "photo")
-                            }
-                        }
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "tools") } label: {
-                                Label("工具箱", systemImage: "wrench.and.screwdriver")
-                            }
-                        }
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "settings") } label: {
-                                Label("设置", systemImage: "gear")
-                            }
-                        }
-                    }
-            }
-        )
+        return AnyView(MagicDDRootView(context: context))
     }
 
     /// No native settings view: settings live inside the Mori web app.
@@ -131,6 +73,84 @@ public final class MagicDDModule: GnoixModule {
     public func moduleWillUnload() {
         lastContext?.logger.log("MagicDD module unloading", level: .info, tag: "MagicDDPlugin")
         lastContext = nil
+    }
+}
+
+// MARK: - Root view (observes the navigator for the back button)
+//
+// A separate View struct so the toolbar can react to
+// MoriWebNavigator.canGoBack: the back button appears only when the web
+// app has somewhere to go back to, and disappears on the home page.
+
+private struct MagicDDRootView: View {
+    let context: GnoixModuleContext
+
+    @ObservedObject private var navigator = MoriWebNavigator.shared
+
+    var body: some View {
+        NavigationStack {
+            MoriWebView(context: context)
+                .navigationTitle("魔力")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if navigator.canGoBack {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button {
+                                MoriWebNavigator.shared.goBack()
+                            } label: {
+                                Label("返回", systemImage: "chevron.left")
+                            }
+                        }
+                    }
+                    // .visibilityPriority is iOS 27+ only (WWDC26);
+                    // the plugin still targets iOS 16, so it must live
+                    // behind #available or the build fails with
+                    // "'visibilityPriority' is only available in iOS
+                    // 27.0 or newer" (Build #94, Package plugin, exit 65).
+                    // On iOS 27 首页/历史 stay visible longest; below
+                    // that the same items appear without a priority.
+                    if #available(iOS 27, *) {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                Label("首页", systemImage: "house")
+                            }
+                        }
+                        .visibilityPriority(.high)
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                        .visibilityPriority(.high)
+                    } else {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                Label("首页", systemImage: "house")
+                            }
+                        }
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
+                            Label("图库", systemImage: "photo")
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "tools") } label: {
+                            Label("工具箱", systemImage: "wrench.and.screwdriver")
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "settings") } label: {
+                            Label("设置", systemImage: "gear")
+                        }
+                    }
+                }
+        }
     }
 }
 
