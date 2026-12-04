@@ -86,6 +86,7 @@ private struct MagicDDRootView: View {
     let context: GnoixModuleContext
 
     @ObservedObject private var navigator = MoriWebNavigator.shared
+    @ObservedObject private var navBarTheme = NavBarTheme.shared
 
     var body: some View {
         NavigationStack {
@@ -162,11 +163,15 @@ private struct MagicDDRootView: View {
                 // contentInset is .never, so the page starts at the top
                 // edge under the bars instead of leaving a blank band.
                 .ignoresSafeArea(edges: [.top, .bottom])
-                // Frosted nav bar: regular material, so the bar visibly
-                // blurs the page behind it instead of showing a solid
-                // bar. (ultraThinMaterial was too translucent over the
-                // page's uniform background and read as no frost at all.)
-                .toolbarBackground(.regularMaterial, for: .navigationBar)
+                // Theme-colored nav bar: the bar follows Mori's own
+                // settings instead of one fixed color. NavBarTheme reads
+                // the palette (mori_accent), the glass level
+                // (mori_glassmorphism) and light/dark (mori_theme) from
+                // the web app and computes the bar background — the
+                // accent's page background at the glass opacity — so
+                // picking another palette or turning glass off/on
+                // recolors the native bar immediately.
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
         }
         // The stack's frame extends into the safe area and its #fffbf2
         // background paints behind the web view, so no band ever shows

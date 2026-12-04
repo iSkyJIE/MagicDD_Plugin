@@ -15,6 +15,13 @@ import Photos
 //   - openSnifferBrowser(url)  -> presents MoriSnifferViewController
 //   - saveToCameraRoll(path)   -> PHPhotoLibrary add-only save
 //   - scanMediaFile(path)      -> same, gated on mori_save_to_photos
+//   - saveSetting(key, value)  -> native theme store (NavBarTheme).
+//     Mori's web app calls this itself whenever a setting changes
+//     (syncSettingToNative in public/js/modules/settings/nativeSync.js):
+//     mori_accent on palette tap, mori_theme on the dark toggle, and
+//     mori_glassmorphism through setupCustomSelect. Without it the
+//     calls fail silently (the JS wraps them in try/catch) and native
+//     code never learns the theme changed.
 //
 // Deliberately NOT defined: httpRequestAsync. Mori's iOS app does not
 // define it either; the scraper engine (public/js/scrapers/httpHelper.js)
@@ -66,11 +73,52 @@ final class MoriBridgeManager: NSObject, WKScriptMessageHandler {
                     window.webkit.messageHandlers.moriNativeBridge.postMessage({ action: 'saveToCameraRoll', path: String(path || '') });
                 }
             };
+            window.MoriMainBridge.saveSetting = function(key, val) {
+                if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.moriNativeBridge) {
+                    window.webkit.messageHandlers.moriNativeBridge.postMessage({ action: 'saveSetting', key: String(key || ''), value: String(val || '') });
+                }
+            };
         })();
         """
         let userScript = WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: false)
         webView.configuration.userContentController.addUserScript(userScript)
         webView.evaluateJavaScript(bridgeScript, completionHandler: nil)
+
+        // The web app only pushes saveSetting on CHANGE, never on load,
+        // so read the stored theme once the page is up. A short delay
+        // lets the local page load and apply its settings first; the
+        // view controller also re-reads on every appear (see
+        // MoriWebViewController.viewDidAppear), which covers a slow load
+        // and a switch-back.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self, weak webView] in
+            guard let webView = webView else { return }
+            self?.readThemeSettings(from: webView)
+        }
+    }
+
+    /// Read the theme settings the page already has (accent, theme,
+    /// glass) and push them into NavBarTheme. Safe to call repeatedly:
+    /// unchanged values just re-assign the same strings.
+    func readThemeSettings(from webView: WKWebView) {
+        let js = """
+        (function() {
+          return JSON.stringify({
+            accent: localStorage.getItem('mori_accent') || 'default',
+            theme: localStorage.getItem('mori_theme') || 'light',
+            glass: localStorage.getItem('mori_glassmorphism') || 'subtle'
+          });
+        })()
+        """
+        webView.evaluateJavaScript(js) { result, _ in
+            guard let json = result as? String,
+                  let data = json.data(using: .utf8),
+                  let dict = try? JSONSerialization.jsonObject(with: data) as? [String: String] else { return }
+            Task { @MainActor in
+                if let accent = dict["accent"] { NavBarTheme.shared.update(key: "mori_accent", value: accent) }
+                if let theme = dict["theme"] { NavBarTheme.shared.update(key: "mori_theme", value: theme) }
+                if let glass = dict["glass"] { NavBarTheme.shared.update(key: "mori_glassmorphism", value: glass) }
+            }
+        }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -82,6 +130,13 @@ final class MoriBridgeManager: NSObject, WKScriptMessageHandler {
             openSnifferBrowser(initialUrl: url)
         } else if action == "saveToCameraRoll", let path = dict["path"] as? String {
             saveToCameraRoll(rawPath: path)
+        } else if action == "saveSetting", let key = dict["key"] as? String, let value = dict["value"] as? String {
+            // Theme setting changed in the web app: accent, theme, or
+            // glassmorphism. Forward it to the nav bar theme store so
+            // the native bar recolors immediately.
+            Task { @MainActor in
+                NavBarTheme.shared.update(key: key, value: value)
+            }
         }
     }
 

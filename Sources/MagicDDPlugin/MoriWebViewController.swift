@@ -135,7 +135,15 @@ public final class MoriWebViewController: CAPBridgeViewController {
     // user's place in the app is preserved.
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard let webView = webView, !webView.isLoading else { return }
+        guard let webView = webView else { return }
+        // Re-read the theme settings on every appear, so the native nav
+        // bar is in sync with the palette/glass the user picked — this
+        // covers a slow first load (the delayed read in attach may have
+        // fired too early) and a switch-back after the settings changed
+        // elsewhere. Cheap and idempotent: unchanged values re-assign
+        // the same strings.
+        MoriBridgeManager.shared.readThemeSettings(from: webView)
+        guard !webView.isLoading else { return }
         webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
             if (result as? Bool) != true {
                 self?.webView?.reload()
