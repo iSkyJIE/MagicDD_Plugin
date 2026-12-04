@@ -28,15 +28,12 @@
 #      reportBug/requestFeature/waChannel listeners; app.js guide channel
 #      listener). No more requests to api.github.com/repos/coflyn/Mori:
 #      autoCheckUpdate() is deleted, checkUpdate() has no caller left.
-#   3. iPhone Duo: css/duo.css adapts the phone-column web app to the
-#      wide screens. At >=560px the column goes fluid (up to 1200px),
-#      the home platform grid gains a column (4 at >=900px), the FAB /
-#      left nav / download bubble anchor to the viewport edges, and
-#      the gallery shows 4 columns. The HTML bottom nav is hidden at
-#      every width (the native toolbar is the menu; the HTML nav sits
-#      behind the host tab bar). The breakpoint is 560px, not 600px:
-#      600px sits exactly on the edge of the estimated inner width, so
-#      a few points of safe-area would silence the rule entirely.
+#   3. iPhone Duo: css/duo.css keeps the phone-column web app as it is —
+#      the 500px centered column is NOT widened and the grids get NO extra
+#      columns (stretching the interface to fill the screen is wrong on
+#      Duo); the page background fills the sides. The HTML bottom nav is
+#      hidden at every width (the native toolbar is the menu; the HTML nav
+#      sits behind the host tab bar).
 #
 # What is deliberately NOT touched (invisible, and renaming would break
 # the bridge): bundle.js internals (__MoriCoreScrapers, MoriMainBridge,
@@ -317,40 +314,16 @@ delete_brace_block(pub / "js" / "app.js",
 
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
-duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner screen, iPad).
-   The web app is a phone-column design (500px); on a wide screen that
-   leaves blank bands on both sides, while a native page fills the width.
-   At >=560px the column goes fluid (up to 1200px) so the content uses
-   the screen, the home platform grid gains a column, and the floating
-   buttons anchor to the viewport edges instead of the old column.
+duo_css = """/* MagicDD — no stretching. The web app is a phone-column design
+   (500px, centered); on a wide screen it stays that way and the page
+   background fills the sides — exactly how the app behaves on a wide
+   screen by itself. The column is NOT widened and the grids are NOT
+   given extra columns: stretching the interface to fill the screen is
+   wrong on Duo. The floating buttons already anchor to the column edge
+   in the app's own CSS, so they need no override here.
    The HTML bottom nav is hidden at every width: the native toolbar is
    the menu now, the HTML nav sits behind the host tab bar, and its
    middle button is what a swipe near the bottom can hit by accident. */
-@media (min-width: 560px) {
-  .app-container {
-    max-width: 1200px;
-  }
-  .platform-chips {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .mori-fab-actions {
-    right: 20px;
-  }
-  .mori-left-nav {
-    left: 20px;
-  }
-  .download-bubble-container {
-    left: 20px !important;
-  }
-  .gallery-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-@media (min-width: 900px) {
-  .platform-chips {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
 
 /* The native navigation bar already provides the top structure, and the
    page is short, so the web app's roomy container padding reads as blank
@@ -362,12 +335,13 @@ duo_css = """/* MagicDD — wide-screen adaptation (iPhone Duo unfolded inner sc
 .bottom-nav {
   display: none !important;
 }
-/* No CSS safe-area padding: the scroll view already insets the content
-   by the safe area (leaving room for the status bar); adding env() here
-   would count the safe area twice and push the content down. */
+/* Restored to the #103 padding: the web view is inset by the safe area
+   again (no ignoresSafeArea on content — the full-bleed frame let the
+   page slide under the Duo rail), so the page needs its own env()
+   padding to clear the status bar, home indicator and host tab bar. */
 .app-container {
-  padding-top: 0;
-  padding-bottom: 0;
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
