@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the MagicDDPlugin framework with Xcode and assemble a
-# MagicDD.gnoixplugin directory (manifest.json + framework), then zip it
+# MagicDD directory (manifest.json + framework), then zip it as MagicDD.zip
 # for installation into Gnoix (Documents/Plugins).
 #
 #   GNOIX_PATH=~/workspace/Gnoix bash scripts/package-plugin.sh
@@ -10,9 +10,18 @@
 #   - `pod install`            (MagicDDPlugin.xcworkspace + Pods/, wires the
 #                              Pods xcconfigs into the project)
 #   - `bash scripts/fetch-mori-web.sh` (MoriWeb/public + capacitor.config.json)
+#   - `bash scripts/rebrand-mori-web.sh` (brands the web app MagicDD,
+#                              removes contact/about pages, adds Duo CSS)
 #   - a built GnoixPluginKit.framework (GNOIX_PATH points at the directory
 #     containing it). The plugin links against the host's GnoixPluginKit;
 #     it does NOT vendor a copy of the host code.
+#
+# The plugin folder is deliberately named just "MagicDD" (no version, no
+# .gnoixplugin suffix): the host discovers ANY directory under
+# Documents/Plugins that contains manifest.json, and its importer accepts
+# .zip files, so the short name works for both manual copy and host import.
+# (Verified against Gnoix ModulePluginLoader.discover/installPlugin,
+#  2026-12-03.)
 #
 # The Capacitor pods link statically INTO MagicDDPlugin.framework
 # (Podfile: use_frameworks! :linkage => :static) — except IONFilesystemLib,
@@ -54,9 +63,8 @@ if [[ ! -d "MoriWeb/public" ]]; then
   exit 1
 fi
 
-VERSION="$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")"
 BUILD_DIR="$(pwd)/build"
-PLUGIN_DIR="$BUILD_DIR/MagicDD.gnoixplugin"
+PLUGIN_DIR="$BUILD_DIR/MagicDD"
 
 rm -rf "$BUILD_DIR"
 mkdir -p "$PLUGIN_DIR"
@@ -146,17 +154,33 @@ if [[ ! -d "$PLUGIN_DIR/Frameworks/IONFilesystemLib.framework" ]]; then
   echo "error: Frameworks/IONFilesystemLib.framework missing in the plugin" >&2
   exit 1
 fi
+# The rebrand step (scripts/rebrand-mori-web.sh) must have run after the
+# fetch: the shipped web app is branded MagicDD with no contact/about
+# pages. Fail loudly here too, so a skipped rebrand can never ship.
+if ! grep -q "<title>魔力</title>" "$WEBROOT/index.html"; then
+  echo "error: MoriWeb/public/index.html is not branded (no <title>魔力</title>) — run 'bash scripts/rebrand-mori-web.sh' first" >&2
+  exit 1
+fi
+if grep -q "settingsAbout" "$WEBROOT/index.html"; then
+  echo "error: MoriWeb/public/index.html still contains the About page — run 'bash scripts/rebrand-mori-web.sh' first" >&2
+  exit 1
+fi
+if [[ ! -f "$WEBROOT/css/duo.css" ]]; then
+  echo "error: MoriWeb/public/css/duo.css missing — run 'bash scripts/rebrand-mori-web.sh' first" >&2
+  exit 1
+fi
 echo "MoriWeb verified in framework: $(find "$WEBROOT" -type f | wc -l | tr -d ' ') files, bundle.js $(wc -c < "$BUNDLE" | tr -d ' ') bytes"
 
 cd "$BUILD_DIR"
-zip -qr "MagicDD-${VERSION}.gnoixplugin.zip" "MagicDD.gnoixplugin"
+zip -qr "MagicDD.zip" "MagicDD"
 
 echo
 echo "Done:"
 echo "  $PLUGIN_DIR"
-echo "  $BUILD_DIR/MagicDD-${VERSION}.gnoixplugin.zip"
+echo "  $BUILD_DIR/MagicDD.zip"
 echo
-echo "Install: copy MagicDD.gnoixplugin into Gnoix Documents/Plugins"
-echo "(Files app -> Gnoix -> Plugins, or via the host's plugin import),"
-echo "then restart Gnoix. The host re-signs the plugin with its own"
-echo "certificate on first load; a restart is required after install."
+echo "Install: copy the MagicDD folder into Gnoix Documents/Plugins"
+echo "(Files app -> Gnoix -> Plugins), or import MagicDD.zip with the"
+echo "host's plugin import (it accepts .zip). Then restart Gnoix. The"
+echo "host re-signs the plugin with its own certificate on first load;"
+echo "a restart is required after install."
