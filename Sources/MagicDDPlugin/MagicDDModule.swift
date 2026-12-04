@@ -62,7 +62,7 @@ public final class MagicDDModule: GnoixModule {
 public struct MoriWebView: UIViewControllerRepresentable {
     let context: GnoixModuleContext
 
-    public init(context: Context) {
+    public init(context: GnoixModuleContext) {
         self.context = context
     }
 
