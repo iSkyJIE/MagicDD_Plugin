@@ -313,6 +313,21 @@ delete_lines_containing(pub / "js" / "modules" / "settings" / "language.js",
 delete_brace_block(pub / "js" / "app.js",
                    'getElementById("guideWaChannelBtn")', "guide channel listener")
 
+# Swipe-to-switch-pages off: a left/right swipe on the page used to
+# flip between the five main pages (home/gallery/tools/history/
+# settings) via the touchend handler in app.js. The user asked to turn
+# that off — pages change only from the native nav bar and the bottom
+# nav now. The two switchPage calls are unique to that handler, so
+# replacing them disables the swipe without touching the modal/player
+# sliders or the long-press handlers elsewhere.
+print("== js: disable swipe-to-switch-pages ==")
+replace(pub / "js" / "app.js",
+        "switchPage(activePages[currentIndex + 1]);",
+        "/* swipe-to-switch disabled */")
+replace(pub / "js" / "app.js",
+        "switchPage(activePages[currentIndex - 1]);",
+        "/* swipe-to-switch disabled */")
+
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — dynamic width. The web app uses the width it is given:
