@@ -37,27 +37,6 @@ public final class MoriWebNavigator: ObservableObject {
     /// app has somewhere to go back to; false on the home page.
     @Published public var canGoBack = false
 
-    /// Whether the native navigation bar should show a title. True only
-    /// once the web app's own header title has scrolled out of view;
-    /// while the web header is visible the native title stays hidden, so
-    /// the two never duplicate. The web header is global (outside the
-    /// page divs), so this works on every page.
-    @Published public var showNavTitle = false
-
-    /// The current main page's title for the native navigation bar, so
-    /// the bar shows the page you are on (图库 / 工具箱 / 历史 / 设置)
-    /// instead of the app name on every page. Home shows the app name.
-    @Published public var currentPageTitle = "魔力"
-
-    /// Whether the native navigation bar should be hidden. On compact
-    /// screens (the Duo outer screen and regular iPhones) the bar hides
-    /// while scrolling down and reappears when scrolling up or at the
-    /// top, so the content gets the full screen instead of the bar
-    /// always occupying the top.
-    @Published public var isNavBarHidden = false
-
-    private var lastScrollY: Double = 0
-
     private weak var webView: WKWebView?
     private var pollTimer: Timer?
 
@@ -71,14 +50,8 @@ public final class MoriWebNavigator: ObservableObject {
         pollTimer = nil
         self.webView = webView
         refreshCanGoBack()
-        refreshHeaderVisibility()
-        refreshCurrentPage()
-        refreshScrollDirection()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             self?.refreshCanGoBack()
-            self?.refreshHeaderVisibility()
-            self?.refreshCurrentPage()
-            self?.refreshScrollDirection()
         }
     }
 
@@ -107,85 +80,12 @@ public final class MoriWebNavigator: ObservableObject {
         }
     }
 
-    /// Re-read whether the web header title is still visible: the native
-    /// title takes over only once the web h1 has scrolled fully past the
-    /// top of the viewport.
-    public func refreshHeaderVisibility() {
-        guard let webView = webView else {
-            showNavTitle = false
-            return
-        }
-        let js = """
-        (() => {
-          const title = document.querySelector('header.mori-header h1');
-          if (title === null) { return false; }
-          return title.getBoundingClientRect().bottom <= 0;
-        })()
-        """
-        webView.evaluateJavaScript(js) { [weak self] result, _ in
-            guard let self = self else { return }
-            self.showNavTitle = (result as? Bool) == true
-        }
-    }
-
-    /// Re-read which main page is active, so the native title can show
-    /// the current page name instead of the app name on every page.
-    public func refreshCurrentPage() {
-        guard let webView = webView else {
-            currentPageTitle = "魔力"
-            return
-        }
-        let js = """
-        (() => {
-          const active = document.querySelector('.nav-item.active');
-          if (active === null) { return 'home'; }
-          return active.getAttribute('data-page') || 'home';
-        })()
-        """
-        webView.evaluateJavaScript(js) { [weak self] result, _ in
-            guard let self = self else { return }
-            let page = (result as? String) ?? "home"
-            switch page {
-            case "gallery": self.currentPageTitle = "图库"
-            case "tools": self.currentPageTitle = "工具箱"
-            case "history": self.currentPageTitle = "历史"
-            case "settings": self.currentPageTitle = "设置"
-            default: self.currentPageTitle = "魔力"
-            }
-        }
-    }
-
-    /// Re-read the scroll position and update the bar visibility: hide
-    /// while scrolling down, show when scrolling up or at the top. A
-    /// small threshold keeps tiny scroll jitter from flickering the bar.
-    public func refreshScrollDirection() {
-        guard let webView = webView else {
-            isNavBarHidden = false
-            return
-        }
-        webView.evaluateJavaScript("window.scrollY") { [weak self] result, _ in
-            guard let self = self else { return }
-            let y = (result as? Double) ?? 0
-            if y <= 0 {
-                self.isNavBarHidden = false
-            } else if y > self.lastScrollY + 8 {
-                self.isNavBarHidden = true
-            } else if y < self.lastScrollY - 8 {
-                self.isNavBarHidden = false
-            }
-            self.lastScrollY = y
-        }
-    }
-
     /// Re-check shortly after a navigation, once the DOM has settled.
     /// The poll would catch it anyway; this just makes the button
     /// appear/disappear promptly after a menu tap or a back tap.
     private func scheduleRefresh() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
             self?.refreshCanGoBack()
-            self?.refreshHeaderVisibility()
-            self?.refreshCurrentPage()
-            self?.refreshScrollDirection()
         }
     }
 

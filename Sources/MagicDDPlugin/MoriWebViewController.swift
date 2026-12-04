@@ -112,6 +112,14 @@ public final class MoriWebViewController: CAPBridgeViewController {
             // cannot do this: it knows the screen safe area but not the
             // host tab bar height.
             webView.scrollView.contentInsetAdjustmentBehavior = .automatic
+            // The inset region (top/bottom safe-area bands) is NOT painted
+            // by the page body: it shows the scroll view's own background.
+            // Capacitor leaves that as systemBackground (pure white), which
+            // is why the white strips came back even with a full-bleed
+            // frame. Paint it the page's own background color #fffbf2 so
+            // the bands blend with the page instead of showing as white.
+            webView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
+            webView.scrollView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
         }
 
         // window.MoriMainBridge (sniffer, save-to-camera-roll) + the

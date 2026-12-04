@@ -79,26 +79,20 @@ public final class MagicDDModule: GnoixModule {
 // MARK: - Root view (observes the navigator for the back button)
 //
 // A separate View struct so the toolbar can react to
-// MoriWebNavigator.canGoBack (back button) and .showNavTitle
-// (navigation title): the back button appears only when the web
-// app has somewhere to go back to, and disappears on the home page;
-// the title appears only once the web header title has scrolled
-// out of view, and stays hidden while it is visible.
+// MoriWebNavigator.canGoBack: the back button appears only when the web
+// app has somewhere to go back to, and disappears on the home page.
 
 private struct MagicDDRootView: View {
     let context: GnoixModuleContext
 
     @ObservedObject private var navigator = MoriWebNavigator.shared
 
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
     var body: some View {
         NavigationStack {
             MoriWebView(context: context)
                 .ignoresSafeArea()
-                .navigationTitle(navigator.showNavTitle ? navigator.currentPageTitle : "")
+                .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar(navigator.isNavBarHidden && horizontalSizeClass == .compact ? .hidden : .visible, for: .navigationBar)
                 .toolbar {
                     if navigator.canGoBack {                        
                         ToolbarItem(placement: .cancellationAction) {
