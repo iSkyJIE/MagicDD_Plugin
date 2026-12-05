@@ -111,6 +111,20 @@ public final class NavBarTheme: ObservableObject {
         }
     }
 
+    /// Re-apply the tab bar tint after a short delay, so it wins
+    /// over the host's frosted appearance. A single on-appear call
+    /// is NOT enough: the host re-applies its own frosted
+    /// UITabBarAppearance after the plugin appears (when its
+    /// TabView finishes laying out), which overwrites a tint
+    /// applied only once. The delayed re-apply runs after the
+    /// host's setup and sticks. Without this the rail stays white
+    /// no matter how many times the tint is set on appear.
+    public func applyTabBarAppearanceDelayed() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.applyTabBarAppearance()
+        }
+    }
+
     /// Apply one setting pushed from the web app (mori_accent,
     /// mori_theme, mori_glassmorphism). Anything else is ignored.
     public func update(key: String, value: String) {

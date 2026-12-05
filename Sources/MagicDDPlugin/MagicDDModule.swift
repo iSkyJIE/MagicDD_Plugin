@@ -210,8 +210,14 @@ private struct MagicDDRootView: View {
             // side rail) as soon as the plugin appears, not only when
             // a setting changes: the rail is the host's UITabBar,
             // and SwiftUI's .toolbarBackground cannot override the
-            // host's frosted UITabBarAppearance.
+            // host's frosted UITabBarAppearance. The delayed
+            // re-apply is essential, not optional: the host
+            // re-applies its own frosted appearance after the plugin
+            // appears, so a tint set only once on appear is
+            // overwritten and the rail stays white. The 0.5s
+            // re-apply runs after the host's setup and sticks.
             navBarTheme.applyTabBarAppearance()
+            navBarTheme.applyTabBarAppearanceDelayed()
         }
     }
 }
