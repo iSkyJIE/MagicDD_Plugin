@@ -135,12 +135,6 @@ public final class MoriWebViewController: CAPBridgeViewController {
     // user's place in the app is preserved.
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        // Hide the title bar on scroll: when the user scrolls the page
-        // down, the native nav bar slides away so the content takes
-        // the full screen; scrolling back up brings it back. Without
-        // this the bar stays put and the scroll view's bounce makes it
-        // look like it springs back instead of hiding.
-        navigationController?.hidesBarsOnSwipe = true
         guard let webView = webView else { return }
         // Re-read the theme settings on every appear, so the native nav
         // bar is in sync with the palette/glass the user picked — this

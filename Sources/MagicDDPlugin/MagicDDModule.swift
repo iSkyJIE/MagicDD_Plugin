@@ -194,6 +194,16 @@ private struct MagicDDRootView: View {
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
             }
+            // The stack extends to the top edge only: its nav bar and
+            // background must reach the very top (the strip above the
+            // title bar is the safe-area region, and a
+            // safe-area-respecting stack leaves it showing the host's
+            // white). Only the top edge is ignored — the bottom and
+            // sides still respect the safe area, so the tab bar and
+            // the Duo side rail are not disturbed. The ZStack
+            // backdrop behind the stack paints the same tint, so the
+            // strip and the bar read as one continuous surface.
+            .ignoresSafeArea(edges: .top)
         }
         .onAppear {
             // Push the theme tint into the host's tab bar (the Duo
