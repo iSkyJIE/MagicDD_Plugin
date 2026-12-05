@@ -103,17 +103,16 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // is set by prepareWebView() before capacitorDidLoad() runs.
         if let webView = self.webView {
             MoriWebNavigator.shared.attach(webView: webView)
-            // Novel-faithful full-bleed (see MagicDDModule): the web view
-            // fills the whole screen and its content scrolls under the
-            // native nav bar and the host tab bar, so both bars blur the
-            // page behind them (frosted glass). Content inset is .never,
-            // set explicitly here: the page starts at the top edge under
-            // the bars instead of leaving a blank band, and the page's own
-            // env() padding in duo.css handles the safe area. (.automatic
-            // would inset the content below the bars and kill the frosted
-            // effect.) The web view and its scroll view are painted the
-            // page color #fffbf2 so no pure-white edge ever shows.
-            webView.scrollView.contentInsetAdjustmentBehavior = .never
+            // Foreground content stays inside the safe area: the
+            // content inset is .automatic, so the scroll view insets
+            // its content by the safe area — the header, the input
+            // and the last card are fully visible when still, and
+            // slide under the translucent bars when scrolling
+            // (frosted glass). The old zero-padding inset left
+            // foreground content permanently cut off behind the bars. The web
+            // view and its scroll view are painted the page color
+            // #fffbf2 so no pure-white edge ever shows.
+            webView.scrollView.contentInsetAdjustmentBehavior = .automatic
             webView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
             webView.scrollView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
         }

@@ -114,112 +114,103 @@ private struct MagicDDRootView: View {
                             }
                         }
                     }
-                            // .visibilityPriority is iOS 27+ only (WWDC26);
-                            // the plugin still targets iOS 16, so it must live
-                            // behind #available or the build fails with
-                            // "'visibilityPriority' is only available in iOS
-                            // 27.0 or newer" (Build #94, Package plugin, exit 65).
-                            // On iOS 27 首页/历史 stay visible longest; below
-                            // that the same items appear without a priority.
-                            if #available(iOS 27, *) {
-                                ToolbarItem {
-                                    Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                        Label("首页", systemImage: "house")
-                                    }
-                                }
-                                .visibilityPriority(.high)
-                                ToolbarItem {
-                                    Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                        Label("历史", systemImage: "clock.arrow.circlepath")
-                                    }
-                                }
-                                .visibilityPriority(.high)
-                            } else {
-                                ToolbarItem {
-                                    Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                        Label("首页", systemImage: "house")
-                                    }
-                                }
-                                ToolbarItem {
-                                    Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                        Label("历史", systemImage: "clock.arrow.circlepath")
-                                    }
-                                }
-                            }
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
-                                    Label("图库", systemImage: "photo")
-                                }
-                            }
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "tools") } label: {
-                                    Label("工具箱", systemImage: "wrench.and.screwdriver")
-                                }
-                            }
-                            ToolbarItem {
-                                Button { MoriWebNavigator.shared.go(to: "settings") } label: {
-                                    Label("设置", systemImage: "gear")
-                                }
+                    // .visibilityPriority is iOS 27+ only (WWDC26);
+                    // the plugin still targets iOS 16, so it must live
+                    // behind #available or the build fails with
+                    // "'visibilityPriority' is only available in iOS
+                    // 27.0 or newer" (Build #94, Package plugin, exit 65).
+                    // On iOS 27 首页/历史 stay visible longest; below
+                    // that the same items appear without a priority.
+                    // Order matches the web nav: 首页 / 图库 / 工具箱 /
+                    // 历史 / 设置.
+                    if #available(iOS 27, *) {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                Label("首页", systemImage: "house")
                             }
                         }
-                        // Novel-faithful full-bleed, top and bottom only: the web
-                        // view fills the screen vertically and its content scrolls
-                        // under the native nav bar and the host tab bar, so both
-                        // bars blur the page behind them (frosted glass, like
-                        // Novel's books under its bars). The side edges are NOT
-                        // ignored — the web view stays inset horizontally so the
-                        // content never slides under the Duo side rail (the rail
-                        // is a navigation bar, not a frosted overlay; content
-                        // under it would be hidden, not blurred). The web view's
-                        // contentInset is .never, so the page starts at the top
-                        // edge under the bars instead of leaving a blank band.
-                        .ignoresSafeArea(edges: [.top, .bottom])
-                        // Theme-colored bars in EVERY Duo pose: the tint is
-                        // applied to navigationBar, tabBar and bottomBar, not
-                        // just the navigation bar. On iPhone Duo the system
-                        // presents navigation bar, toolbar and tab bar together
-                        // as a vertical rail on the side in most poses (outer
-                        // display folded, inner display landscape, and some
-                        // inner views); only the inner display in portrait
-                        // keeps horizontal bars. The status bar rides in the
-                        // rail on the closed display and sits above the nav bar
-                        // on the open portrait display. Styling only the
-                        // navigation bar themed just the inner-portrait top
-                        // bar and left the rail (and the status bar in it)
-                        // white. The tint itself is NavBarTheme's
-                        // primary-container color at a fixed 0.85 opacity —
-                        // translucent, not solid — and it is NOT tied to the
-                        // glassmorphism setting, which is a card effect.
-                        .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
-                        .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
-                        .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
+                        .visibilityPriority(.high)
+                    } else {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
+                                Label("首页", systemImage: "house")
+                            }
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
+                            Label("图库", systemImage: "photo")
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "tools") } label: {
+                            Label("工具箱", systemImage: "wrench.and.screwdriver")
+                        }
+                    }
+                    if #available(iOS 27, *) {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                        .visibilityPriority(.high)
+                    } else {
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                    }
+                    ToolbarItem {
+                        Button { MoriWebNavigator.shared.go(to: "settings") } label: {
+                            Label("设置", systemImage: "gear")
+                        }
+                    }
                 }
-                // The stack extends to the top edge only: its nav bar and
-                // background must reach the very top (the strip above the
-                // title bar is the safe-area region, and a
-                // safe-area-respecting stack leaves it showing the host's
-                // white). Only the top edge is ignored — the bottom and
-                // sides still respect the safe area, so the tab bar and
-                // the Duo side rail are not disturbed. The ZStack
-                // backdrop behind the stack paints the same tint, so the
-                // strip and the bar read as one continuous surface.
-                .ignoresSafeArea(edges: .top)
+                // Novel-faithful full-bleed, top and bottom only: the web
+                // view fills the screen vertically and its content scrolls
+                // under the native nav bar and the host tab bar, so both
+                // bars blur the page behind them (frosted glass, like
+                // Novel's books under its bars). The side edges are NOT
+                // ignored — the web view stays inset horizontally so the
+                // content never slides under the Duo side rail (the rail
+                // is a navigation bar, not a frosted overlay; content
+                // under it would be hidden, not blurred). The web view's
+                // contentInset is .automatic, so the page starts at the
+                // top edge under the bars instead of leaving a blank band
+                // and the foreground content stays inside the safe area.
+                .ignoresSafeArea(edges: [.top, .bottom])
+                // Theme-colored bars in EVERY Duo pose: the tint is
+                // applied to navigationBar, tabBar and bottomBar, not
+                // just the navigation bar. On iPhone Duo the system
+                // presents navigation bar, toolbar and tab bar together
+                // as a vertical rail on the side in most poses (outer
+                // display folded, inner display landscape, and some
+                // inner views); only the inner display in portrait
+                // keeps horizontal bars. The status bar rides in the
+                // rail on the closed display and sits above the nav bar
+                // on the open portrait display. Styling only the
+                // navigation bar themed just the inner-portrait top
+                // bar and left the rail (and the status bar in it)
+                // white. The tint itself is NavBarTheme's
+                // primary-container color at a fixed 0.85 opacity —
+                // translucent, not solid — and it is NOT tied to the
+                // glassmorphism setting, which is a card effect.
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
+            }
+            // The stack extends to the top edge only: its nav bar and
+            // background must reach the very top (the strip above the
+            // title bar is the safe-area region, and a
+            // safe-area-respecting stack leaves it showing the host's
+            // white). Only the top edge is ignored — the bottom and
+            // sides still respect the safe area, so the tab bar and
+            // the Duo side rail are not disturbed. The ZStack
+            // backdrop behind the stack paints the same tint, so the
+            // strip and the bar read as one continuous surface.
+            .ignoresSafeArea(edges: .top)
         }
-        // Extend the theme background under the Duo vertical bars
-        // (left/right rails): the user pointed out that the background
-        // never reached the rails, and that is the main defect. The
-        // rail is a frosted/translucent system bar — it shows whatever
-        // background extends under it. Setting the host UITabBar's
-        // appearance (applyTabBarAppearance) tints the bar itself, but
-        // the background must also EXTEND under it, which is exactly
-        // what backgroundExtensionEffect() does (Apple, "Preparing
-        // your app for iPhone Duo": "If your view has a hero or
-        // background image, extend it under a vertical bar using
-        // backgroundExtensionEffect()"). Without it the tint stops at
-        // the rail's edge and the rail reads as white. The effect is
-        // iOS 26+, the plugin still targets iOS 16, so it is applied
-        // through duoBackgroundExtension() below (no-op under 26).
-        .duoBackgroundExtension()
         .onAppear {
             // Push the theme tint into the host's tab bar (the Duo
             // side rail) as soon as the plugin appears, not only when
@@ -233,25 +224,6 @@ private struct MagicDDRootView: View {
             // re-apply runs after the host's setup and sticks.
             navBarTheme.applyTabBarAppearance()
             navBarTheme.applyTabBarAppearanceDelayed()
-        }
-    }
-}
-
-// MARK: - Duo background extension (iOS 26+)
-//
-// backgroundExtensionEffect() extends a view's background under a
-// Duo vertical bar (the side rail). It is iOS 26+, the plugin targets
-// iOS 16, so this wrapper applies it only where available and is a
-// no-op below iOS 26. The rail is frosted/translucent: without the
-// extension the theme tint stops at the rail's edge and the rail
-// reads as white; with it the tint shows through the rail.
-extension View {
-    @ViewBuilder
-    func duoBackgroundExtension() -> some View {
-        if #available(iOS 26, *) {
-            self.backgroundExtensionEffect()
-        } else {
-            self
         }
     }
 }
