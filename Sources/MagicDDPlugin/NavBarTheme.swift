@@ -56,12 +56,17 @@ public final class NavBarTheme: ObservableObject {
         "slate": ("#f5f7f9", "#111417"),
     ]
 
-    /// Glass opacity, from --glass-bg-opacity in variables.css.
+    /// Glass opacity. The user found the bar too solid: the upstream
+    /// --glass-bg-opacity values (off 1, subtle 0.92, deep 0.84) are
+    /// barely translucent, so the bar reads as a flat solid. These
+    /// lower values keep the theme color but let the content behind
+    /// show through clearly — a real frosted bar. Glass off stays
+    /// solid, as the setting intends.
     private var glassOpacity: Double {
         switch glass {
         case "off": return 1.0
-        case "deep": return 0.84
-        default: return 0.92
+        case "deep": return 0.50
+        default: return 0.70
         }
     }
 
