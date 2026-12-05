@@ -417,6 +417,18 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
 .download-bubble-container {
   left: calc(16px + env(safe-area-inset-left, 0px));
 }
+/* Modals (first-run user guide, result dialogs): upstream pins the
+   overlay to the full viewport (top/left/right/bottom 0), so the dimmed
+   backdrop and the centered dialog slide under the native navigation
+   bar / side rail and the status bar — on Duo the guide dialog runs
+   under the rail and its buttons get cut off. Inset the overlay to the
+   safe area so the dialog stays clear of the bars. */
+.modal-overlay {
+  top: env(safe-area-inset-top, 0px);
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+}
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
