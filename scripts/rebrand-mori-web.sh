@@ -313,6 +313,16 @@ delete_lines_containing(pub / "js" / "modules" / "settings" / "language.js",
 delete_brace_block(pub / "js" / "app.js",
                    'getElementById("guideWaChannelBtn")', "guide channel listener")
 
+# Swipe-to-switch pages OFF: Mori's app.js has a document-level
+# touchend handler that switches pages on a horizontal swipe. The user
+# asked for it to be off. Both switchPage calls are unique in app.js.
+replace(pub / "js" / "app.js",
+        "switchPage(activePages[currentIndex + 1]);",
+        "/* swipe-to-switch disabled */")
+replace(pub / "js" / "app.js",
+        "switchPage(activePages[currentIndex - 1]);",
+        "/* swipe-to-switch disabled */")
+
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — dynamic width. The web app uses the width it is given:
@@ -395,17 +405,17 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
     grid-template-columns: repeat(2, 1fr);
   }
 }
-/* Floating buttons: anchor to the viewport edge. The container is
-   full-width now, so the column-edge formula would put them inside
-   the content on a wide screen. */
+/* Floating buttons: anchor to the viewport edge, plus the safe-area
+   inset on that side — the web view is full-bleed now, so a flat 20px
+   would put them under the Duo side rail / status bar. */
 .mori-fab-actions {
-  right: 20px;
+  right: calc(20px + env(safe-area-inset-right, 0px));
 }
 .mori-left-nav {
-  left: 20px;
+  left: calc(20px + env(safe-area-inset-left, 0px));
 }
 .download-bubble-container {
-  left: 16px;
+  left: calc(16px + env(safe-area-inset-left, 0px));
 }
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
