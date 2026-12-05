@@ -148,7 +148,16 @@ public final class MoriWebViewController: CAPBridgeViewController {
         // the same strings.
         MoriBridgeManager.shared.readThemeSettings(from: webView)
         guard !webView.isLoading else { return }
-        webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
+        // Let the web view settle after re-appearing. A tab switch
+        // re-attaches it to the window; checking immediately can catch
+        // the JS context before it is ready, return false, and trigger
+        // a needless reload — the user sees a flash and the page
+        // reassembling, while a native plugin (Novel) switches
+        // instantly. A short settle delay lets a loaded page report
+        // itself, so only a genuinely blank page reloads.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self = self, let webView = self.webView, !webView.isLoading else { return }
+            webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
             guard let self = self else { return }
             if (result as? Bool) == true { return }
             // Page is blank. First retry the normal load (covers the
@@ -176,6 +185,7 @@ public final class MoriWebViewController: CAPBridgeViewController {
                         }
                     }
                 }
+            }
             }
         }
     }
