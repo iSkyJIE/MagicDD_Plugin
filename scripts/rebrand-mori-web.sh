@@ -418,6 +418,38 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
 .download-bubble-container {
   left: 16px;
 }
+/* Card glass, strengthened: the stock glass is nearly invisible
+   because the cards sit on a uniform page background — blurring a
+   solid color still gives that solid color, and 0.92/0.84 opacity is
+   barely different from solid. Make the translucency obvious so the
+   glass setting actually reads on the cards: clearly transparent
+   backgrounds, stronger blur, and a visible edge. Loaded after the
+   base glass rules, same selectors with !important, so these win. */
+body.glass-subtle .settings-list,
+body.glass-subtle .settings-menu-item,
+body.glass-subtle .custom-toast,
+body.glass-subtle .media-card,
+body.glass-subtle .result-card,
+body.glass-subtle .history-item,
+body.glass-subtle .bg-anim-card,
+body.glass-subtle .back-btn-settings {
+  background: rgba(var(--surface-rgb), 0.72) !important;
+  backdrop-filter: blur(12px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+}
+body.glass-deep .settings-list,
+body.glass-deep .settings-menu-item,
+body.glass-deep .custom-toast,
+body.glass-deep .media-card,
+body.glass-deep .result-card,
+body.glass-deep .history-item,
+body.glass-deep .bg-anim-card,
+body.glass-deep .back-btn-settings {
+  background: rgba(var(--surface-rgb), 0.55) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  border: 1px solid rgba(var(--primary-rgb), 0.28) !important;
+}
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
