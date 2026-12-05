@@ -50,6 +50,10 @@ import CapgoCapacitorNativeBiometric
 
 public final class MoriWebViewController: CAPBridgeViewController {
 
+    /// Set once the file-URL fallback below has been tried for this web
+    /// view, so a still-blank page does not loop reload / file-load.
+    private var didTryFileURLFallback = false
+
     /// The staged Mori web app root inside this framework bundle:
     /// MagicDDPlugin.framework/MoriWeb/public (folder reference, copied
     /// by the Xcode Resources phase; created by fetch-mori-web.sh).
@@ -145,8 +149,33 @@ public final class MoriWebViewController: CAPBridgeViewController {
         MoriBridgeManager.shared.readThemeSettings(from: webView)
         guard !webView.isLoading else { return }
         webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
-            if (result as? Bool) != true {
-                self?.webView?.reload()
+            guard let self = self else { return }
+            if (result as? Bool) == true { return }
+            // Page is blank. First retry the normal load (covers the
+            // transient switch-back blank on iPhone). If it is still
+            // blank a moment later, the Capacitor custom-scheme handler
+            // is not serving the page on this device (seen on iPad: the
+            // file is in the bundle and the load is attempted, but the
+            // page stays white). Fall back to loading index.html
+            // straight from disk via a file URL, which bypasses the
+            // scheme handler; the native bridges (Capacitor plugins +
+            // MoriMainBridge) are message handlers on the web view and
+            // work with a file URL, and relative assets resolve inside
+            // the web root.
+            self.webView?.reload()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                guard let self = self, let webView = self.webView, !webView.isLoading, !self.didTryFileURLFallback else { return }
+                webView.evaluateJavaScript("document.querySelector('.app-container') !== null") { [weak self] result, _ in
+                    guard let self = self, let webView = self.webView else { return }
+                    if (result as? Bool) == true { return }
+                    self.didTryFileURLFallback = true
+                    if let webRoot = Self.webRootURL() {
+                        let indexURL = webRoot.appendingPathComponent("index.html")
+                        if FileManager.default.fileExists(atPath: indexURL.path) {
+                            webView.loadFileURL(indexURL, allowingReadAccessTo: webRoot)
+                        }
+                    }
+                }
             }
         }
     }
