@@ -50,6 +50,15 @@ import CapgoCapacitorNativeBiometric
 
 public final class MoriWebViewController: CAPBridgeViewController {
 
+    /// KVO observation of the web view's scroll offset. Drives the
+    /// custom title bar (see MagicDDRootView): as the user scrolls
+    /// down, the title slides away gradually; scrolling back to the
+    /// top brings it back. KVO is used instead of setting a scroll
+    /// view delegate because Capacitor owns the delegate — replacing
+    /// it would break the bridge's scroll handling. The observation
+    /// invalidates itself when this controller is deallocated.
+    private var scrollObservation: NSKeyValueObservation?
+
     /// The staged Mori web app root inside this framework bundle:
     /// MagicDDPlugin.framework/MoriWeb/public (folder reference, copied
     /// by the Xcode Resources phase; created by fetch-mori-web.sh).
@@ -116,6 +125,18 @@ public final class MoriWebViewController: CAPBridgeViewController {
             webView.scrollView.contentInsetAdjustmentBehavior = .never
             webView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
             webView.scrollView.backgroundColor = UIColor(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0, alpha: 1.0)
+            // Track the scroll offset for the custom title bar: the
+            // title slides up as the page scrolls down and returns
+            // when the page is back at the top. Clamped to >= 0
+            // (a pull-down overscroll must not push the title down).
+            // Runs on the main thread; NavBarTheme is @MainActor so
+            // the assignment is safe from this KVO callback.
+            scrollObservation = webView.scrollView.observe(\.contentOffset, options: [.new]) { _, change in
+                let y = change.newValue?.y ?? 0
+                Task { @MainActor in
+                    NavBarTheme.shared.scrollOffsetY = max(0, y)
+                }
+            }
         }
 
         // window.MoriMainBridge (sniffer, save-to-camera-roll) + the
