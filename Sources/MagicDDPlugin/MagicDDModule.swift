@@ -10,28 +10,12 @@ import GnoixPluginKit
 // live in the web app; there is no native re-implementation here, and no
 // separate settings view — the web app has its own settings page.
 //
-// The root view is a SwiftUI NavigationStack so the module has a NATIVE
-// navigation bar (like the Novel reference plugin): the Duo's new
-// interface puts the menu there. The toolbar follows Apple's "Raise the
-// bar with iPhone Duo" (Tech Talk 111462) exactly:
-//   - The new bar is a VERTICAL rail on the side (outer display both
-//     orientations, inner display landscape); only the inner display in
-//     portrait keeps horizontal bars. It only moves for container-managed
-//     bars (NavigationStack/NavigationSplitView/TabView) built with the
-//     iOS 27.1+ SDK — custom-drawn bars (including Mori's HTML bottom
-//     nav) stay where the page puts them. That is why the menu must be a
-//     native toolbar, not web UI.
-//   - Back/Close goes at the top with .cancellationAction placement.
-//   - The back button is dynamic: it only appears when the web app has
-//     somewhere to go back to (MoriWebNavigator.canGoBack — a visible
-//     in-page back button, another main page than home, or web-view
-//     history). On the home page it stays hidden.
-//   - The five pages are individual ToolbarItems (symbol + title), NOT
-//     a custom ellipsis Menu: the ellipsis is reserved for the system's
-//     own overflow menu, and items overflow bottom-to-top by visibility
-//     priority. 首页/历史 are .high so they stay visible longest.
-//   - The host does NOT wrap module views in a NavigationStack, so the
-//     module must bring its own — see Gnoix ContentView.tabViewBody.
+// There is NO native navigation bar: the user asked for the title bar
+// to be removed (it kept being wrong, and Mori's own interface already
+// has a title and navigation — the header with History/Settings buttons
+// and the bottom-left dropup menu). The web view is the whole interface,
+// full-bleed, so its background extends under the status bar and the
+// Duo side rail while the content stays inset via CSS safe-area padding.
 
 @MainActor
 public final class MagicDDModule: GnoixModule {
@@ -76,107 +60,27 @@ public final class MagicDDModule: GnoixModule {
     }
 }
 
-// MARK: - Root view (observes the navigator for the back button)
+// MARK: - Root view
 //
-// A separate View struct so the toolbar can react to
-// MoriWebNavigator.canGoBack: the back button appears only when the web
-// app has somewhere to go back to, and disappears on the home page.
+// No native navigation bar: the user asked for the title bar to be
+// removed (it kept being wrong, and Mori's own interface already has
+// a title and navigation). The web app is the whole interface now —
+// its header (title + History/Settings buttons) and its bottom-left
+// dropup menu (Gallery/Tools/Downloads) navigate, plus in-page back
+// buttons. The web view is full-bleed so its background extends under
+// the status bar and the Duo side rail; the content stays inset via
+// the CSS env(safe-area-inset-*) padding in duo.css.
 
 private struct MagicDDRootView: View {
     let context: GnoixModuleContext
 
-    @ObservedObject private var navigator = MoriWebNavigator.shared
-    @ObservedObject private var navBarTheme = NavBarTheme.shared
-
     var body: some View {
-        NavigationStack {
-            MoriWebView(context: context)
-                .navigationTitle("魔力")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if navigator.canGoBack {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button {
-                                MoriWebNavigator.shared.goBack()
-                            } label: {
-                                Label("返回", systemImage: "chevron.left")
-                            }
-                        }
-                    }
-                    // .visibilityPriority is iOS 27+ only (WWDC26);
-                    // the plugin still targets iOS 16, so it must live
-                    // behind #available or the build fails with
-                    // "'visibilityPriority' is only available in iOS
-                    // 27.0 or newer" (Build #94, Package plugin, exit 65).
-                    // On iOS 27 首页/历史 stay visible longest; below
-                    // that the same items appear without a priority.
-                    if #available(iOS 27, *) {
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                Label("首页", systemImage: "house")
-                            }
-                        }
-                        .visibilityPriority(.high)
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                Label("历史", systemImage: "clock.arrow.circlepath")
-                            }
-                        }
-                        .visibilityPriority(.high)
-                    } else {
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "home") } label: {
-                                Label("首页", systemImage: "house")
-                            }
-                        }
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                Label("历史", systemImage: "clock.arrow.circlepath")
-                            }
-                        }
-                    }
-                    ToolbarItem {
-                        Button { MoriWebNavigator.shared.go(to: "gallery") } label: {
-                            Label("图库", systemImage: "photo")
-                        }
-                    }
-                    ToolbarItem {
-                        Button { MoriWebNavigator.shared.go(to: "tools") } label: {
-                            Label("工具箱", systemImage: "wrench.and.screwdriver")
-                        }
-                    }
-                    ToolbarItem {
-                        Button { MoriWebNavigator.shared.go(to: "settings") } label: {
-                            Label("设置", systemImage: "gear")
-                        }
-                    }
-                }
-                // WeChat 原则：只让背景延伸，内容不延伸。web view 全边
-                // 铺满屏幕，它的背景色（#fffbf2）一直延伸到导航栏、
-                // 状态栏和 Duo 侧栏下面；内容靠 CSS 的
-                // env(safe-area-inset-*) 内边距留在安全区里，不会滑到
-                // 栏下面被遮住（侧栏是导航栏不是磨砂盖，内容在下面是
-                // 被遮住不是被模糊）。contentInset 是 .never，页面从
-                // 顶边开始，顶部的留白只由 CSS 的 env() 内边距给。
-                .ignoresSafeArea()
-                // Theme-colored nav bar: the bar follows Mori's own
-                // settings instead of one fixed color. NavBarTheme reads
-                // the palette (mori_accent), the glass level
-                // (mori_glassmorphism) and light/dark (mori_theme) from
-                // the web app and computes the bar background — the
-                // accent's page background at the glass opacity — so
-                // picking another palette or turning glass off/on
-                // recolors the native bar immediately.
-                .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
-        }
-        // The stack's frame extends into the safe area and its #fffbf2
-        // background paints behind the web view, so no band ever shows
-        // the host's pure white.
-        .ignoresSafeArea()
-        .background(
-            Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
-                .ignoresSafeArea()
-        )
+        MoriWebView(context: context)
+            .ignoresSafeArea()
+            .background(
+                Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
+                    .ignoresSafeArea()
+            )
     }
 }
 
