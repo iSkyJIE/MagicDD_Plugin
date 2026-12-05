@@ -68,7 +68,60 @@ if ! grep -q "webDir" "$MORI_WEB/capacitor.config.json"; then
   exit 1
 fi
 
+# Sync the plugin version from upstream's package.json.
+# The plugin's version number is NOT part of Mori's web code — it lives in
+# three plugin metadata files (manifest.json, GnoixPlugin-Info.plist,
+# MagicDDModule.swift). Upstream bumps its version in package.json on
+# release; this step reads that version and writes it into the three
+# files in the runner checkout, so the BUILT plugin always reports the
+# upstream version even when the repo's committed copies are stale.
+# The repo files are kept in sync by the upstream watch (it commits the
+# bump when upstream moves), but the build must not depend on that —
+# the artifact is the source of truth for what the user installs.
+UPSTREAM_VERSION="$(python3 -c "import json; print(json.load(open('${TOPDIR}package.json'))['version'])")"
+if [[ -z "$UPSTREAM_VERSION" ]]; then
+  echo "error: could not read version from upstream package.json" >&2
+  exit 1
+fi
+echo "==> Syncing plugin version to upstream $UPSTREAM_VERSION..."
+python3 - "$UPSTREAM_VERSION" <<'PYEOF'
+import json, re, sys
+ver = sys.argv[1]
+# manifest.json (compact single-line JSON; preserve key order + format)
+with open('manifest.json') as f:
+    m = json.load(f)
+old = m.get('version')
+m['version'] = ver
+with open('manifest.json', 'w') as f:
+    json.dump(m, f, ensure_ascii=False, separators=(',', ':'))
+print(f"  manifest.json: {old} -> {ver}")
+# GnoixPlugin-Info.plist
+with open('GnoixPlugin-Info.plist') as f:
+    plist = f.read()
+plist2, n = re.subn(
+    r'(<key>CFBundleShortVersionString</key>\s*<string>)[^<]*(</string>)',
+    r'\g<1>' + ver + r'\g<2>', plist, count=1)
+if n != 1:
+    print("error: CFBundleShortVersionString not found in GnoixPlugin-Info.plist", file=sys.stderr)
+    sys.exit(1)
+with open('GnoixPlugin-Info.plist', 'w') as f:
+    f.write(plist2)
+print(f"  GnoixPlugin-Info.plist CFBundleShortVersionString -> {ver}")
+# MagicDDModule.swift descriptor
+path = 'Sources/MagicDDPlugin/MagicDDModule.swift'
+with open(path) as f:
+    swift = f.read()
+swift2, n = re.subn(r'version: "[^"]*"', f'version: "{ver}"', swift, count=1)
+if n != 1:
+    print("error: version string not found in MagicDDModule.swift", file=sys.stderr)
+    sys.exit(1)
+with open(path, 'w') as f:
+    f.write(swift2)
+print(f"  MagicDDModule.swift version -> {ver}")
+PYEOF
+
 echo "MoriWeb staged:"
 echo "  public/: $(find "$MORI_WEB/public" -type f | wc -l | tr -d ' ') files, $(du -sh "$MORI_WEB/public" | cut -f1)"
 echo "  bundle.js: $(wc -c < "$BUNDLE" | tr -d ' ') bytes, sha256 $(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)"
 echo "  capacitor.config.json: $(cat "$MORI_WEB/capacitor.config.json" | tr -d '\n' | head -c 200)"
+echo "  upstream version: $UPSTREAM_VERSION"
