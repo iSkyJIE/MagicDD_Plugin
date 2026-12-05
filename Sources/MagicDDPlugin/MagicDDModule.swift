@@ -183,14 +183,15 @@ private struct MagicDDRootView: View {
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
         }
-        // The stack's frame extends into the safe area and its
-        // background paints behind the web view. It uses the same theme
-        // tint as the bars, not the page's near-white #fffbf2: on the
-        // inner display in landscape the system leaves a strip at the
-        // very top above the nav bar, and with a white background that
-        // strip reads as an empty white area. Tinted, it blends with
-        // the nav bar instead.
-        .ignoresSafeArea()
+        // The stack itself respects the safe area (no .ignoresSafeArea()
+        // on the NavigationStack): the nav bar must stay put under the
+        // top safe area. Ignoring safe area here let the title bar
+        // start at the very top edge and then shift down a bit once
+        // the system applied the safe area, which exposed a white gap
+        // above it on the outer display. The web view still extends
+        // full-bleed vertically through its own .ignoresSafeArea, and
+        // the tinted background below still extends to the edges
+        // through its own .ignoresSafeArea, so nothing else changes.
         .background(navBarTheme.toolbarBackground.ignoresSafeArea())
     }
 }
