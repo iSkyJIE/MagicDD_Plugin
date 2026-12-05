@@ -39,7 +39,7 @@ public final class MagicDDModule: GnoixModule {
     public static let descriptor = GnoixModuleDescriptor(
         id: "magicdd",
         title: "魔力",
-        iconSystemName: "arrow.down.circle",
+        iconSystemName: "wand.and.stars",
         order: 10,
         version: "4.7.0"
     )
