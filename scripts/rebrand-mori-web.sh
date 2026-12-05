@@ -313,32 +313,31 @@ delete_lines_containing(pub / "js" / "modules" / "settings" / "language.js",
 delete_brace_block(pub / "js" / "app.js",
                    'getElementById("guideWaChannelBtn")', "guide channel listener")
 
-# Swipe-to-switch-pages off: a left/right swipe on the page used to
-# flip between the five main pages (home/gallery/tools/history/
-# settings) via the touchend handler in app.js. The user asked to turn
-# that off — pages change only from the native nav bar and the bottom
-# nav now. The two switchPage calls are unique to that handler, so
-# replacing them disables the swipe without touching the modal/player
-# sliders or the long-press handlers elsewhere.
-print("== js: disable swipe-to-switch-pages ==")
+# Disable swipe-to-switch-pages (user asked 2026-12-04 13:43 HST):
+# Mori's app.js has a document-level touchstart/touchend pair that
+# switches pages on a horizontal swipe (>=100px). Both switchPage calls
+# are unique strings in upstream app.js; replacing each with a comment
+# keeps the if/else structure valid while killing the gesture.
 replace(pub / "js" / "app.js",
         "switchPage(activePages[currentIndex + 1]);",
-        "/* swipe-to-switch disabled */")
+        "/* swipe-to-switch disabled */", 1)
 replace(pub / "js" / "app.js",
         "switchPage(activePages[currentIndex - 1]);",
-        "/* swipe-to-switch disabled */")
+        "/* swipe-to-switch disabled */", 1)
 
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
 duo_css = """/* MagicDD — dynamic width. The web app uses the width it is given:
    the container is fluid (no fixed 500px cap) so a wide screen does
    not leave a big empty area on the sides. The grids gain columns as
-   the viewport widens — 2 columns on a narrow phone screen, 3 on a
-   medium width, 4 on the wide unfolded screen — so the extra width is
-   filled with more items, not by stretching the items themselves.
-   The floating buttons anchor to the viewport edge now that the
-   container is full-width; the app's own column-edge formula would
-   leave them floating inside the content on a wide screen.
+   the viewport widens — 2 columns on a narrow phone screen, 4 on the
+   wide unfolded screen — so the extra width is filled with more items,
+   not by stretching the items themselves. Columns are always EVEN
+   (2 or 4, never 3): an odd column count puts the middle column
+   across the fold hinge on the inner display. The floating buttons
+   anchor to the viewport edge now that the container is full-width;
+   the app's own column-edge formula would leave them floating inside
+   the content on a wide screen.
    The HTML bottom nav is hidden at every width: the native toolbar is
    the menu now, the HTML nav sits behind the host tab bar, and its
    middle button is what a swipe near the bottom can hit by accident. */
@@ -361,20 +360,23 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
 }
 /* Platform grid: more columns as the viewport widens, items stay the
-   same size. 2 columns narrow, 3 at medium width, 4 on the wide
-   unfolded screen. */
+   same size. 2 columns narrow, 4 at 550px and up — straight from 2
+   to 4, never 3: a 3-column middle column would cross the fold hinge
+   on the inner display. The breakpoint is 550px so the unfolded
+   portrait screen (626px) also gets four columns. */
 @media (min-width: 550px) {
-  .platform-chips {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-@media (min-width: 750px) {
   .platform-chips {
     grid-template-columns: repeat(4, 1fr);
   }
 }
-/* Gallery grid: the app already goes to 3 columns at 480px; add a
-   fourth column on the wide unfolded screen. */
+/* Gallery grid: the app already goes to 3 columns at 480px, which
+   puts a middle column across the fold hinge — force 2 columns for
+   the 480-559px window, then 4 columns on the wide unfolded screen. */
+@media (min-width: 480px) and (max-width: 559px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
 @media (min-width: 750px) {
   .gallery-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -418,13 +420,13 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
 .download-bubble-container {
   left: 16px;
 }
-/* Card glass, strengthened: the stock glass is nearly invisible
-   because the cards sit on a uniform page background — blurring a
-   solid color still gives that solid color, and 0.92/0.84 opacity is
-   barely different from solid. Make the translucency obvious so the
-   glass setting actually reads on the cards: clearly transparent
-   backgrounds, stronger blur, and a visible edge. Loaded after the
-   base glass rules, same selectors with !important, so these win. */
+/* Card glass, strengthened: the glass setting is a card effect, and
+   on a uniform solid page background the upstream blur has nothing
+   to blur, so subtle and deep look identical. Make the difference
+   visible — lower the card background opacity and raise the blur so
+   the two levels actually read apart. Same selectors as the glass
+   rules in the theme stylesheet, and this file loads after it, so
+   these win. */
 body.glass-subtle .settings-list,
 body.glass-subtle .settings-menu-item,
 body.glass-subtle .custom-toast,
