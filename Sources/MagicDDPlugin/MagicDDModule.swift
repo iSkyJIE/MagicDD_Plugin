@@ -90,7 +90,6 @@ private struct MagicDDRootView: View {
     let context: GnoixModuleContext
 
     @ObservedObject private var navigator = MoriWebNavigator.shared
-    @ObservedObject private var navBarTheme = NavBarTheme.shared
 
     var body: some View {
         NavigationStack {
@@ -161,15 +160,13 @@ private struct MagicDDRootView: View {
                 // 被遮住不是被模糊）。contentInset 是 .never，页面从
                 // 顶边开始，顶部的留白只由 CSS 的 env() 内边距给。
                 .ignoresSafeArea()
-                // Theme-colored nav bar: the bar follows Mori's own
-                // settings instead of one fixed color. NavBarTheme reads
-                // the palette (mori_accent), the glass level
-                // (mori_glassmorphism) and light/dark (mori_theme) from
-                // the web app and computes the bar background — the
-                // accent's page background at the glass opacity — so
-                // picking another palette or turning glass off/on
-                // recolors the native bar immediately.
-                .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
+                // No toolbar background: the top bar is empty in every
+                // form (the title is gone and the buttons live in the
+                // side rail), so a frosted background here only paints
+                // a leftover empty strip where the title bar used to
+                // be. Hiding it removes the strip; the buttons stay in
+                // the rail.
+                .toolbarBackground(.hidden, for: .navigationBar)
         }
         // The stack's frame extends into the safe area and its #fffbf2
         // background paints behind the web view, so no band ever shows
