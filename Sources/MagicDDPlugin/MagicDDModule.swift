@@ -205,6 +205,21 @@ private struct MagicDDRootView: View {
                 // strip and the bar read as one continuous surface.
                 .ignoresSafeArea(edges: .top)
         }
+        // Extend the theme background under the Duo vertical bars
+        // (left/right rails): the user pointed out that the background
+        // never reached the rails, and that is the main defect. The
+        // rail is a frosted/translucent system bar — it shows whatever
+        // background extends under it. Setting the host UITabBar's
+        // appearance (applyTabBarAppearance) tints the bar itself, but
+        // the background must also EXTEND under it, which is exactly
+        // what backgroundExtensionEffect() does (Apple, "Preparing
+        // your app for iPhone Duo": "If your view has a hero or
+        // background image, extend it under a vertical bar using
+        // backgroundExtensionEffect()"). Without it the tint stops at
+        // the rail's edge and the rail reads as white. The effect is
+        // iOS 26+, the plugin still targets iOS 16, so it is applied
+        // through duoBackgroundExtension() below (no-op under 26).
+        .duoBackgroundExtension()
         .onAppear {
             // Push the theme tint into the host's tab bar (the Duo
             // side rail) as soon as the plugin appears, not only when
@@ -218,6 +233,25 @@ private struct MagicDDRootView: View {
             // re-apply runs after the host's setup and sticks.
             navBarTheme.applyTabBarAppearance()
             navBarTheme.applyTabBarAppearanceDelayed()
+        }
+    }
+}
+
+// MARK: - Duo background extension (iOS 26+)
+//
+// backgroundExtensionEffect() extends a view's background under a
+// Duo vertical bar (the side rail). It is iOS 26+, the plugin targets
+// iOS 16, so this wrapper applies it only where available and is a
+// no-op below iOS 26. The rail is frosted/translucent: without the
+// extension the theme tint stops at the rail's edge and the rail
+// reads as white; with it the tint shows through the rail.
+extension View {
+    @ViewBuilder
+    func duoBackgroundExtension() -> some View {
+        if #available(iOS 26, *) {
+            self.backgroundExtensionEffect()
+        } else {
+            self
         }
     }
 }
