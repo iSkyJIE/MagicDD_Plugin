@@ -10,6 +10,15 @@ on:
       - 'docs/**'
   pull_request:
   workflow_dispatch:
+  schedule:
+    # Rebuild daily with the latest upstream Mori code + version.
+    # fetch-mori-web.sh pulls upstream main and syncs the plugin
+    # version from upstream's package.json at build time, so a
+    # scheduled run picks up upstream releases without any repo
+    # commit. 15:00 UTC = 05:00 HST, well before the 08:00 HST
+    # upstream watch that delivers a new build when the upstream
+    # content actually changed.
+    - cron: '0 15 * * *'
 
 jobs:
   # Pure-Swift core: runs on Linux, no Xcode, no host.
@@ -234,3 +243,18 @@ jobs:
           name: MagicDD
           path: build/MagicDD.zip
           retention-days: 14
+      - name: Publish to rolling release
+        # Keep a rolling "latest" release holding the newest build, so
+        # the user can always download the current plugin from the
+        # repo's Releases page without asking anyone to build it.
+        # Only on main (never on PRs — the token is read-only there).
+        # The scheduled daily rebuild refreshes it whenever upstream
+        # Mori moves; the asset is replaced in place (--clobber).
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || \
+            gh release create latest --title "Latest build" \
+              --notes "Rolling build of MagicDD from the latest upstream Mori. Rebuilt automatically; the plugin version follows upstream."
+          gh release upload latest build/MagicDD.zip --clobber
