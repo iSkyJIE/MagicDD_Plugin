@@ -89,38 +89,31 @@ private struct MagicDDRootView: View {
     @ObservedObject private var navBarTheme = NavBarTheme.shared
 
     var body: some View {
-        GeometryReader { proxy in
-            let topInset = proxy.safeAreaInsets.top
-            let titleHeight: CGFloat = 44
-            // The title slides up by the scroll offset, clamped to its
-            // full height (title row + safe-area top). At the top of
-            // the page it is fully visible; scrolling down slides it
-            // away gradually, following the scroll; scrolling back to
-            // the top brings it back. The rail buttons are system
-            // toolbar items and are never hidden — only this custom
-            // title bar moves.
-            let slide = min(navBarTheme.scrollOffsetY, titleHeight + topInset)
-            ZStack(alignment: .top) {
-                // Full-screen tinted backdrop, edge to edge: this is what
-                // paints the strip above the title bar on the outer
-                // display. It is a separate ZStack layer (not a
-                // .background on the stack), so it is NOT clipped to the
-                // stack's safe-area-inset frame — a .background on a
-                // safe-area-respecting stack stays inside that frame and
-                // leaves the top strip showing the host's white.
-                navBarTheme.toolbarBackground.ignoresSafeArea()
-                NavigationStack {
-                    MoriWebView(context: context)
-                        // The system navigation bar is hidden entirely:
-                        // its title cannot slide away with the scroll
-                        // (it is either fixed, which the user rejects,
-                        // or hidden with hidesBarsOnSwipe, which also
-                        // hides every toolbar item). The title is a
-                        // SwiftUI view below that we slide ourselves.
-                        // The toolbar items (page buttons) stay in the
-                        // system rail and are never hidden.
-                        .toolbar(.hidden, for: .navigationBar)
-                        .toolbar {
+        ZStack {
+            // Full-screen tinted backdrop, edge to edge: this is what
+            // paints the strip above the title bar on the outer
+            // display. It is a separate ZStack layer (not a
+            // .background on the stack), so it is NOT clipped to the
+            // stack's safe-area-inset frame — a .background on a
+            // safe-area-respecting stack stays inside that frame and
+            // leaves the top strip showing the host's white. The
+            // NavigationStack on top still respects the safe area, so
+            // the title bar stays put and never shifts down.
+            navBarTheme.toolbarBackground.ignoresSafeArea()
+            NavigationStack {
+            MoriWebView(context: context)
+                .navigationTitle("魔力")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if navigator.canGoBack {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button {
+                                MoriWebNavigator.shared.goBack()
+                            } label: {
+                                Label("返回", systemImage: "chevron.left")
+                            }
+                        }
+                    }
                             // .visibilityPriority is iOS 27+ only (WWDC26);
                             // the plugin still targets iOS 16, so it must live
                             // behind #available or the build fails with
@@ -211,50 +204,20 @@ private struct MagicDDRootView: View {
                 // backdrop behind the stack paints the same tint, so the
                 // strip and the bar read as one continuous surface.
                 .ignoresSafeArea(edges: .top)
-                // Custom title bar: replaces the system navigation bar
-                // so the title can slide away with the scroll. It
-                // carries the theme tint, the 魔力 title, and the back
-                // button (the system back button lived in the nav bar,
-                // which is now hidden). It slides up by the scroll
-                // offset, so scrolling down hides it gradually and
-                // scrolling back to the top brings it back — exactly
-                // the behavior the user asked for, while the rail
-                // buttons (system toolbar items) stay visible always.
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: topInset)
-                    HStack {
-                        if navigator.canGoBack {
-                            Button {
-                                MoriWebNavigator.shared.goBack()
-                            } label: {
-                                Image(systemName: "chevron.left")
-                            }
-                        }
-                        Text("魔力")
-                            .font(.headline)
-                        Spacer()
-                    }
-                    .frame(height: titleHeight)
-                    .padding(.horizontal, 16)
-                }
-                .frame(maxWidth: .infinity)
-                .background(navBarTheme.toolbarBackground)
-                .offset(y: -slide)
-            }
-            .onAppear {
-                // Push the theme tint into the host's tab bar (the Duo
-                // side rail) as soon as the plugin appears, not only when
-                // a setting changes: the rail is the host's UITabBar,
-                // and SwiftUI's .toolbarBackground cannot override the
-                // host's frosted UITabBarAppearance. The delayed
-                // re-apply is essential, not optional: the host
-                // re-applies its own frosted appearance after the plugin
-                // appears, so a tint set only once on appear is
-                // overwritten and the rail stays white. The 0.5s
-                // re-apply runs after the host's setup and sticks.
-                navBarTheme.applyTabBarAppearance()
-                navBarTheme.applyTabBarAppearanceDelayed()
-            }
+        }
+        .onAppear {
+            // Push the theme tint into the host's tab bar (the Duo
+            // side rail) as soon as the plugin appears, not only when
+            // a setting changes: the rail is the host's UITabBar,
+            // and SwiftUI's .toolbarBackground cannot override the
+            // host's frosted UITabBarAppearance. The delayed
+            // re-apply is essential, not optional: the host
+            // re-applies its own frosted appearance after the plugin
+            // appears, so a tint set only once on appear is
+            // overwritten and the rail stays white. The 0.5s
+            // re-apply runs after the host's setup and sticks.
+            navBarTheme.applyTabBarAppearance()
+            navBarTheme.applyTabBarAppearanceDelayed()
         }
     }
 }

@@ -54,19 +54,6 @@ public final class NavBarTheme: ObservableObject {
     /// mori_glassmorphism.
     @Published public var glass: String = "subtle"
 
-    /// The web view's vertical scroll offset (points). Updated by
-    /// MoriWebViewController from the WKWebView's scroll view. The
-    /// custom title bar slides up by this amount (clamped to its own
-    /// height) so it follows the scroll: scrolling down slides the
-    /// title away gradually, scrolling back to the top brings it
-    /// back. The system navigation bar is hidden entirely — the
-    /// title is a SwiftUI view we control, so it can move with the
-    /// scroll while the rail buttons (system toolbar items) stay
-    /// visible. A system nav bar cannot do this: hidesBarsOnSwipe
-    /// hides the whole bar including every toolbar item, and a
-    /// fixed nav bar bounces/twitches against the web view's scroll.
-    @Published public var scrollOffsetY: CGFloat = 0
-
     private init() {}
 
     /// Accent tint per accent, from public/css/variables.css:
