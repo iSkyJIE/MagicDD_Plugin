@@ -16,22 +16,13 @@ import SwiftUI
 // so the bridge also reads the three stored values once the page is up
 // (MoriBridgeManager.readThemeSettings).
 //
-// The bar color is the accent's --primary-container (from
-// public/css/variables.css), at a fixed 0.85 opacity — translucent,
-// not solid. --primary-container is the VISIBLE tint the palette cards
-// show; --bg-color is near-white for every accent, so using it made the
-// bar read as white (the #125 bug). The glass setting is a CARD effect
-// (it controls card backgrounds and blur in the web app); it must NOT
-// control the nav bar, so the bar opacity is a fixed 0.85, not the
-// glass opacity.
-//
-// The Duo side rail is the host's UITabBar, and SwiftUI's
-// .toolbarBackground cannot override the host's frosted
-// UITabBarAppearance — so the tint is pushed into the host tab bar with
-// UIKit (applyTabBarAppearance), and re-applied 0.5s later
-// (applyTabBarAppearanceDelayed) because the host re-applies its own
-// frosted appearance after the plugin appears and overwrites a tint
-// set only once.
+// The bar color is the accent's page background (--bg-color from
+// public/css/variables.css), at the glass opacity (--glass-bg-opacity
+// from the same file: off 1, subtle 0.92, deep 0.84). A solid color when
+// glass is off, a translucent theme-colored bar when it is on — the
+// content behind shows through dimmed, the way Mori's own glass
+// surfaces do. This deliberately replaces the fixed .regularMaterial:
+// a material is always system-tinted, it can never be the theme color.
 
 @MainActor
 public final class NavBarTheme: ObservableObject {
@@ -46,102 +37,56 @@ public final class NavBarTheme: ObservableObject {
     @Published public var theme: String = "light"
 
     /// Mori glassmorphism: off, subtle, deep. Stored as
-    /// mori_glassmorphism. Tracked here because the bridge reports it,
-    /// but the nav bar does NOT use it — glass is a card effect.
+    /// mori_glassmorphism.
     @Published public var glass: String = "subtle"
 
     private init() {}
 
-    /// Primary-container color per accent, from public/css/variables.css:
-    /// light is the [data-accent] --primary-container, dark is the
-    /// [data-theme="dark"][data-accent] --primary-container. This is
-    /// the visible tint the palette cards show — the color the bar
-    /// must use. (--bg-color is near-white for every accent and made
-    /// the bar read as white; never use it for the bar.)
-    private static let containerColors: [String: (light: String, dark: String)] = [
-        "default": ("#e6e1d3", "#2e2c27"),
-        "mint": ("#b9e8d7", "#1f4f40"),
-        "olive": ("#d2ea9c", "#394d0e"),
-        "rose": ("#ffd9de", "#6b2934"),
-        "ocean": ("#cce5fa", "#164266"),
-        "lavender": ("#e1d9fc", "#3d2f78"),
-        "amber": ("#ffdcc2", "#66340c"),
-        "slate": ("#d3e0ea", "#293945"),
+    /// Page background per accent, from public/css/variables.css:
+    /// light is the [data-accent] --bg-color, dark is the
+    /// [data-theme="dark"][data-accent] --bg-color.
+    private static let bgColors: [String: (light: String, dark: String)] = [
+        "default": ("#fffbf2", "#161513"),
+        "mint": ("#f4fbf8", "#101715"),
+        "olive": ("#f8fbf2", "#141710"),
+        "rose": ("#fdf7f8", "#191214"),
+        "ocean": ("#f3f8fc", "#0f151b"),
+        "lavender": ("#f7f5fc", "#14121b"),
+        "amber": ("#fcf7f2", "#18130f"),
+        "slate": ("#f5f7f9", "#111417"),
     ]
 
-    /// The current accent's primary-container hex for the current theme.
-    /// Unknown accents fall back to default.
-    private var containerHex: String {
-        let entry = Self.containerColors[accent] ?? Self.containerColors["default"]!
-        return (theme == "dark") ? entry.dark : entry.light
+    /// Glass opacity, from --glass-bg-opacity in variables.css.
+    private var glassOpacity: Double {
+        switch glass {
+        case "off": return 1.0
+        case "deep": return 0.84
+        default: return 0.92
+        }
     }
 
-    /// The toolbar background: the current accent's primary-container
-    /// color at a FIXED 0.85 opacity — translucent, not solid, and
-    /// NOT tied to the glassmorphism setting (glass is a card effect).
+    /// The toolbar background: the current accent's page background at
+    /// the current glass opacity. Unknown accents fall back to default.
     public var toolbarBackground: Color {
-        let hex = containerHex
-        return Color(hex: hex).opacity(0.85)
-    }
-
-    /// The same tint as a UIColor, at 0.85 alpha, for the host tab bar.
-    private var tintUIColor: UIColor {
-        UIColor(hex: containerHex).withAlphaComponent(0.85)
-    }
-
-    /// Push the theme tint into the host's tab bar (the Duo side rail).
-    /// SwiftUI's .toolbarBackground cannot override the host's frosted
-    /// UITabBarAppearance, so this sets the appearance with UIKit and
-    /// also rewrites the appearance of any UITabBar already on screen.
-    public func applyTabBarAppearance() {
-        let appearance = UITabBarAppearance()
-        appearance.configureWithTransparentBackground()
-        appearance.backgroundColor = tintUIColor
-        UITabBar.appearance().standardAppearance = appearance
-        UITabBar.appearance().scrollEdgeAppearance = appearance
-        for scene in UIApplication.shared.connectedScenes {
-            guard let windowScene = scene as? UIWindowScene else { continue }
-            for window in windowScene.windows {
-                for tabBar in window.subviews(ofType: UITabBar.self) {
-                    tabBar.standardAppearance = appearance
-                    tabBar.scrollEdgeAppearance = appearance
-                }
-            }
-        }
-    }
-
-    /// Re-apply the tab bar tint 0.5s later: the host re-applies its
-    /// own frosted UITabBarAppearance after the plugin appears, so a
-    /// tint set only once on appear is overwritten and the rail stays
-    /// white. The delayed re-apply runs after the host's setup and
-    /// sticks.
-    public func applyTabBarAppearanceDelayed() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            self.applyTabBarAppearance()
-        }
+        let entry = Self.bgColors[accent] ?? Self.bgColors["default"]!
+        let hex = (theme == "dark") ? entry.dark : entry.light
+        return Color(hex: hex).opacity(glassOpacity)
     }
 
     /// Apply one setting pushed from the web app (mori_accent,
-    /// mori_theme, mori_glassmorphism). Anything else is ignored. An
-    /// accent or theme change re-pushes the tint into the host tab bar
-    /// immediately, so the rail follows the palette.
+    /// mori_theme, mori_glassmorphism). Anything else is ignored.
     public func update(key: String, value: String) {
         switch key {
-        case "mori_accent":
-            accent = value
-            applyTabBarAppearance()
-        case "mori_theme":
-            theme = value
-            applyTabBarAppearance()
-        case "mori_glassmorphism":
-            glass = value
+        case "mori_accent": accent = value
+        case "mori_theme": theme = value
+        case "mori_glassmorphism": glass = value
         default: break
         }
     }
 }
 
 extension Color {
-    /// Six-digit #rrggbb hex, e.g. #e6e1d3.
+    /// Six-digit #rrggbb hex, e.g. #fffbf2.
     init(hex: String) {
         let digits = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var rgb: UInt64 = 0
@@ -150,32 +95,5 @@ extension Color {
         let g = Double((rgb >> 8) & 0xff) / 255.0
         let b = Double(rgb & 0xff) / 255.0
         self.init(red: r, green: g, blue: b)
-    }
-}
-
-extension UIColor {
-    /// Six-digit #rrggbb hex, e.g. #e6e1d3.
-    convenience init(hex: String) {
-        let digits = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
-        var rgb: UInt64 = 0
-        Scanner(string: digits).scanHexInt64(&rgb)
-        let r = CGFloat((rgb >> 16) & 0xff) / 255.0
-        let g = CGFloat((rgb >> 8) & 0xff) / 255.0
-        let b = CGFloat(rgb & 0xff) / 255.0
-        self.init(red: r, green: g, blue: b, alpha: 1.0)
-    }
-}
-
-extension UIView {
-    /// All descendant views of the given type, recursively.
-    func subviews<T: UIView>(ofType type: T.Type) -> [T] {
-        var found: [T] = []
-        for subview in subviews {
-            if let match = subview as? T {
-                found.append(match)
-            }
-            found.append(contentsOf: subview.subviews(ofType: type))
-        }
-        return found
     }
 }

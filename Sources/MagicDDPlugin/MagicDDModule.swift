@@ -89,18 +89,7 @@ private struct MagicDDRootView: View {
     @ObservedObject private var navBarTheme = NavBarTheme.shared
 
     var body: some View {
-        ZStack {
-            // Full-screen tinted backdrop, edge to edge: this is what
-            // paints the strip above the title bar on the outer
-            // display. It is a separate ZStack layer (not a
-            // .background on the stack), so it is NOT clipped to the
-            // stack's safe-area-inset frame — a .background on a
-            // safe-area-respecting stack stays inside that frame and
-            // leaves the top strip showing the host's white. The
-            // NavigationStack on top still respects the safe area, so
-            // the title bar stays put and never shifts down.
-            navBarTheme.toolbarBackground.ignoresSafeArea()
-            NavigationStack {
+        NavigationStack {
             MoriWebView(context: context)
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
@@ -121,8 +110,6 @@ private struct MagicDDRootView: View {
                     // 27.0 or newer" (Build #94, Package plugin, exit 65).
                     // On iOS 27 首页/历史 stay visible longest; below
                     // that the same items appear without a priority.
-                    // Order matches the web nav: 首页 / 图库 / 工具箱 /
-                    // 历史 / 设置.
                     if #available(iOS 27, *) {
                         ToolbarItem {
                             Button { MoriWebNavigator.shared.go(to: "home") } label: {
@@ -130,10 +117,21 @@ private struct MagicDDRootView: View {
                             }
                         }
                         .visibilityPriority(.high)
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
+                            }
+                        }
+                        .visibilityPriority(.high)
                     } else {
                         ToolbarItem {
                             Button { MoriWebNavigator.shared.go(to: "home") } label: {
                                 Label("首页", systemImage: "house")
+                            }
+                        }
+                        ToolbarItem {
+                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
+                                Label("历史", systemImage: "clock.arrow.circlepath")
                             }
                         }
                     }
@@ -145,20 +143,6 @@ private struct MagicDDRootView: View {
                     ToolbarItem {
                         Button { MoriWebNavigator.shared.go(to: "tools") } label: {
                             Label("工具箱", systemImage: "wrench.and.screwdriver")
-                        }
-                    }
-                    if #available(iOS 27, *) {
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                Label("历史", systemImage: "clock.arrow.circlepath")
-                            }
-                        }
-                        .visibilityPriority(.high)
-                    } else {
-                        ToolbarItem {
-                            Button { MoriWebNavigator.shared.go(to: "history") } label: {
-                                Label("历史", systemImage: "clock.arrow.circlepath")
-                            }
                         }
                     }
                     ToolbarItem {
@@ -176,55 +160,27 @@ private struct MagicDDRootView: View {
                 // content never slides under the Duo side rail (the rail
                 // is a navigation bar, not a frosted overlay; content
                 // under it would be hidden, not blurred). The web view's
-                // contentInset is .automatic, so the page starts at the
-                // top edge under the bars instead of leaving a blank band
-                // and the foreground content stays inside the safe area.
+                // contentInset is .never, so the page starts at the top
+                // edge under the bars instead of leaving a blank band.
                 .ignoresSafeArea(edges: [.top, .bottom])
-                // Theme-colored bars in EVERY Duo pose: the tint is
-                // applied to navigationBar, tabBar and bottomBar, not
-                // just the navigation bar. On iPhone Duo the system
-                // presents navigation bar, toolbar and tab bar together
-                // as a vertical rail on the side in most poses (outer
-                // display folded, inner display landscape, and some
-                // inner views); only the inner display in portrait
-                // keeps horizontal bars. The status bar rides in the
-                // rail on the closed display and sits above the nav bar
-                // on the open portrait display. Styling only the
-                // navigation bar themed just the inner-portrait top
-                // bar and left the rail (and the status bar in it)
-                // white. The tint itself is NavBarTheme's
-                // primary-container color at a fixed 0.85 opacity —
-                // translucent, not solid — and it is NOT tied to the
-                // glassmorphism setting, which is a card effect.
+                // Theme-colored nav bar: the bar follows Mori's own
+                // settings instead of one fixed color. NavBarTheme reads
+                // the palette (mori_accent), the glass level
+                // (mori_glassmorphism) and light/dark (mori_theme) from
+                // the web app and computes the bar background — the
+                // accent's page background at the glass opacity — so
+                // picking another palette or turning glass off/on
+                // recolors the native bar immediately.
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
-                .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
-                .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
-            }
-            // The stack extends to the top edge only: its nav bar and
-            // background must reach the very top (the strip above the
-            // title bar is the safe-area region, and a
-            // safe-area-respecting stack leaves it showing the host's
-            // white). Only the top edge is ignored — the bottom and
-            // sides still respect the safe area, so the tab bar and
-            // the Duo side rail are not disturbed. The ZStack
-            // backdrop behind the stack paints the same tint, so the
-            // strip and the bar read as one continuous surface.
-            .ignoresSafeArea(edges: .top)
         }
-        .onAppear {
-            // Push the theme tint into the host's tab bar (the Duo
-            // side rail) as soon as the plugin appears, not only when
-            // a setting changes: the rail is the host's UITabBar,
-            // and SwiftUI's .toolbarBackground cannot override the
-            // host's frosted UITabBarAppearance. The delayed
-            // re-apply is essential, not optional: the host
-            // re-applies its own frosted appearance after the plugin
-            // appears, so a tint set only once on appear is
-            // overwritten and the rail stays white. The 0.5s
-            // re-apply runs after the host's setup and sticks.
-            navBarTheme.applyTabBarAppearance()
-            navBarTheme.applyTabBarAppearanceDelayed()
-        }
+        // The stack's frame extends into the safe area and its #fffbf2
+        // background paints behind the web view, so no band ever shows
+        // the host's pure white.
+        .ignoresSafeArea()
+        .background(
+            Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
+                .ignoresSafeArea()
+        )
     }
 }
 
