@@ -45,7 +45,7 @@ public final class MagicDDModule: GnoixModule {
         title: "魔力",
         iconSystemName: "arrow.down.circle",
         order: 10,
-        version: "4.7.0"
+        version: "4.8.0"
     )
 
     /// Media downloads need a large local cache.
