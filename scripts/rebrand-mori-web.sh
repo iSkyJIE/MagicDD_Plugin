@@ -338,12 +338,16 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
 .bottom-nav {
   display: none !important;
 }
-/* Fluid container: no fixed 500px cap. The web view is inset by the
-   safe area, so filling its width stays clear of the Duo rail. */
+/* Fluid container: no fixed 500px cap. The web view is full-bleed, so
+   the container pads the CONTENT in from every safe-area edge (top,
+   bottom, left, right): only the background extends under the bars
+   and the Duo rail, the content itself stays clear of them. */
 .app-container {
   max-width: 100%;
   padding-top: calc(12px + env(safe-area-inset-top, 0px));
   padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(20px + env(safe-area-inset-left, 0px));
+  padding-right: calc(20px + env(safe-area-inset-right, 0px));
 }
 /* Platform grid: more columns as the viewport widens, items stay the
    same size. 2 columns narrow, 3 at medium width, 4 on the wide
