@@ -89,7 +89,18 @@ private struct MagicDDRootView: View {
     @ObservedObject private var navBarTheme = NavBarTheme.shared
 
     var body: some View {
-        NavigationStack {
+        ZStack {
+            // Full-screen tinted backdrop, edge to edge: this is what
+            // paints the strip above the title bar on the outer
+            // display. It is a separate ZStack layer (not a
+            // .background on the stack), so it is NOT clipped to the
+            // stack's safe-area-inset frame — a .background on a
+            // safe-area-respecting stack stays inside that frame and
+            // leaves the top strip showing the host's white. The
+            // NavigationStack on top still respects the safe area, so
+            // the title bar stays put and never shifts down.
+            navBarTheme.toolbarBackground.ignoresSafeArea()
+            NavigationStack {
             MoriWebView(context: context)
                 .navigationTitle("魔力")
                 .navigationBarTitleDisplayMode(.inline)
@@ -182,17 +193,16 @@ private struct MagicDDRootView: View {
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
+            }
         }
-        // The stack itself respects the safe area (no .ignoresSafeArea()
-        // on the NavigationStack): the nav bar must stay put under the
-        // top safe area. Ignoring safe area here let the title bar
-        // start at the very top edge and then shift down a bit once
-        // the system applied the safe area, which exposed a white gap
-        // above it on the outer display. The web view still extends
-        // full-bleed vertically through its own .ignoresSafeArea, and
-        // the tinted background below still extends to the edges
-        // through its own .ignoresSafeArea, so nothing else changes.
-        .background(navBarTheme.toolbarBackground.ignoresSafeArea())
+        .onAppear {
+            // Push the theme tint into the host's tab bar (the Duo
+            // side rail) as soon as the plugin appears, not only when
+            // a setting changes: the rail is the host's UITabBar,
+            // and SwiftUI's .toolbarBackground cannot override the
+            // host's frosted UITabBarAppearance.
+            navBarTheme.applyTabBarAppearance()
+        }
     }
 }
 

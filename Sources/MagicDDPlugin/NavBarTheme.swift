@@ -79,6 +79,38 @@ public final class NavBarTheme: ObservableObject {
         return Color(hex: hex).opacity(0.85)
     }
 
+    /// The same tint as a UIColor, for the UIKit tab bar.
+    private var tintUIColor: UIColor {
+        let entry = Self.bgColors[accent] ?? Self.bgColors["default"]!
+        let hex = (theme == "dark") ? entry.dark : entry.light
+        return UIColor(hex: hex).withAlphaComponent(0.85)
+    }
+
+    /// Push the theme tint into the host's tab bar (the Duo side
+    /// rail). The host sets a frosted UITabBarAppearance that
+    /// SwiftUI's .toolbarBackground(for: .tabBar) cannot override,
+    /// so the rail stays a fixed frosted color unless the UIKit
+    /// appearance is replaced. Called whenever accent/theme changes
+    /// and once at startup; also rewrites any tab bar already on
+    /// screen, since the appearance proxy alone only affects tab
+    /// bars created after the call.
+    public func applyTabBarAppearance() {
+        let appearance = UITabBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.backgroundColor = tintUIColor
+        UITabBar.appearance().standardAppearance = appearance
+        UITabBar.appearance().scrollEdgeAppearance = appearance
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                for tabBar in window.subviews(ofType: UITabBar.self) {
+                    tabBar.standardAppearance = appearance
+                    tabBar.scrollEdgeAppearance = appearance
+                }
+            }
+        }
+    }
+
     /// Apply one setting pushed from the web app (mori_accent,
     /// mori_theme, mori_glassmorphism). Anything else is ignored.
     public func update(key: String, value: String) {
@@ -87,6 +119,9 @@ public final class NavBarTheme: ObservableObject {
         case "mori_theme": theme = value
         case "mori_glassmorphism": glass = value
         default: break
+        }
+        if key == "mori_accent" || key == "mori_theme" {
+            applyTabBarAppearance()
         }
     }
 }
@@ -101,5 +136,30 @@ extension Color {
         let g = Double((rgb >> 8) & 0xff) / 255.0
         let b = Double(rgb & 0xff) / 255.0
         self.init(red: r, green: g, blue: b)
+    }
+}
+
+extension UIColor {
+    /// Six-digit #rrggbb hex, e.g. #d2ea9c.
+    convenience init(hex: String) {
+        let digits = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var rgb: UInt64 = 0
+        Scanner(string: digits).scanHexInt64(&rgb)
+        let r = CGFloat((rgb >> 16) & 0xff) / 255.0
+        let g = CGFloat((rgb >> 8) & 0xff) / 255.0
+        let b = CGFloat(rgb & 0xff) / 255.0
+        self.init(red: r, green: g, blue: b, alpha: 1.0)
+    }
+}
+
+extension UIView {
+    /// All subviews of a given type, recursively.
+    func subviews<T: UIView>(ofType type: T.Type) -> [T] {
+        var found: [T] = []
+        for sub in subviews {
+            if let match = sub as? T { found.append(match) }
+            found.append(contentsOf: sub.subviews(ofType: type))
+        }
+        return found
     }
 }
