@@ -163,24 +163,35 @@ private struct MagicDDRootView: View {
                 // contentInset is .never, so the page starts at the top
                 // edge under the bars instead of leaving a blank band.
                 .ignoresSafeArea(edges: [.top, .bottom])
-                // Theme-colored nav bar: the bar follows Mori's own
-                // settings instead of one fixed color. NavBarTheme reads
-                // the palette (mori_accent), the glass level
-                // (mori_glassmorphism) and light/dark (mori_theme) from
-                // the web app and computes the bar background — the
-                // accent's page background at the glass opacity — so
-                // picking another palette or turning glass off/on
-                // recolors the native bar immediately.
+                // Theme-colored bars in EVERY Duo pose: the tint is
+                // applied to navigationBar, tabBar and bottomBar, not
+                // just the navigation bar. On iPhone Duo the system
+                // presents navigation bar, toolbar and tab bar together
+                // as a vertical rail on the side in most poses (outer
+                // display folded, inner display landscape, and some
+                // inner views); only the inner display in portrait
+                // keeps horizontal bars. The status bar rides in the
+                // rail on the closed display and sits above the nav bar
+                // on the open portrait display. Styling only the
+                // navigation bar themed just the inner-portrait top
+                // bar and left the rail (and the status bar in it)
+                // white. The tint itself is NavBarTheme's
+                // primary-container color at a fixed 0.85 opacity —
+                // translucent, not solid — and it is NOT tied to the
+                // glassmorphism setting, which is a card effect.
                 .toolbarBackground(navBarTheme.toolbarBackground, for: .navigationBar)
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .tabBar)
+                .toolbarBackground(navBarTheme.toolbarBackground, for: .bottomBar)
         }
-        // The stack's frame extends into the safe area and its #fffbf2
-        // background paints behind the web view, so no band ever shows
-        // the host's pure white.
+        // The stack's frame extends into the safe area and its
+        // background paints behind the web view. It uses the same theme
+        // tint as the bars, not the page's near-white #fffbf2: on the
+        // inner display in landscape the system leaves a strip at the
+        // very top above the nav bar, and with a white background that
+        // strip reads as an empty white area. Tinted, it blends with
+        // the nav bar instead.
         .ignoresSafeArea()
-        .background(
-            Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
-                .ignoresSafeArea()
-        )
+        .background(navBarTheme.toolbarBackground.ignoresSafeArea())
     }
 }
 

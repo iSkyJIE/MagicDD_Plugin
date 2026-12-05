@@ -17,13 +17,26 @@ import SwiftUI
 // (MoriBridgeManager.readThemeSettings).
 //
 // The bar color is the accent's visible tint (--primary-container
-// from public/css/variables.css), solid. The glassmorphism setting
-// (mori_glassmorphism) is a card effect in Mori — it styles the web
-// app's cards (.media-card, .history-item, .settings-list, ...) via
-// body.glass-* classes — it is not a nav bar setting, so the nav bar
-// does not borrow its opacity. (The first version used the glass
-// opacity here, which was the wrong place for it.) A solid tint keeps
-// the bar the exact palette color the user picked.
+// from public/css/variables.css) at a FIXED 0.85 opacity — translucent,
+// not solid. The tint stays clearly visible (default warm beige,
+// mint light green, ocean light blue) while the content behind shows
+// through dimmed, the way a frosted bar should look. The opacity is
+// fixed on purpose: the glassmorphism setting (mori_glassmorphism)
+// is a CARD effect in Mori, it styles the web app's cards, so it does
+// not drive the nav bar. (The first version used --bg-color, which is
+// near-white for every accent, so the bar read as plain white. The
+// second version used a solid tint, which the user rejected — a bar
+// must not be a flat solid color.)
+//
+// The same tint is applied to EVERY bar placement (navigationBar,
+// tabBar, bottomBar — see MagicDDModule), because on iPhone Duo the
+// bars do not stay in one place: the system presents navigation bar,
+// toolbar and tab bar together as a vertical rail on the side in most
+// poses (outer display folded, inner display landscape, and some
+// inner views), and only the inner display in portrait keeps
+// horizontal bars. The status bar rides in the rail on the closed
+// display and sits above the nav bar on the open portrait display,
+// so tinting every bar tints the status bar area too.
 
 @MainActor
 public final class NavBarTheme: ObservableObject {
@@ -57,12 +70,13 @@ public final class NavBarTheme: ObservableObject {
         "slate": ("#d3e0ea", "#293945"),
     ]
 
-    /// The toolbar background: the current accent's visible tint,
-    /// solid. Unknown accents fall back to default.
+    /// The toolbar background: the current accent's visible tint at a
+    /// fixed 0.85 opacity — translucent, not solid. Unknown accents
+    /// fall back to default.
     public var toolbarBackground: Color {
         let entry = Self.bgColors[accent] ?? Self.bgColors["default"]!
         let hex = (theme == "dark") ? entry.dark : entry.light
-        return Color(hex: hex)
+        return Color(hex: hex).opacity(0.85)
     }
 
     /// Apply one setting pushed from the web app (mori_accent,
