@@ -151,18 +151,14 @@ private struct MagicDDRootView: View {
                         }
                     }
                 }
-                // Novel-faithful full-bleed, top and bottom only: the web
-                // view fills the screen vertically and its content scrolls
-                // under the native nav bar and the host tab bar, so both
-                // bars blur the page behind them (frosted glass, like
-                // Novel's books under its bars). The side edges are NOT
-                // ignored — the web view stays inset horizontally so the
-                // content never slides under the Duo side rail (the rail
-                // is a navigation bar, not a frosted overlay; content
-                // under it would be hidden, not blurred). The web view's
-                // contentInset is .never, so the page starts at the top
-                // edge under the bars instead of leaving a blank band.
-                .ignoresSafeArea(edges: [.top, .bottom])
+                // WeChat 原则：只让背景延伸，内容不延伸。web view 全边
+                // 铺满屏幕，它的背景色（#fffbf2）一直延伸到导航栏、
+                // 状态栏和 Duo 侧栏下面；内容靠 CSS 的
+                // env(safe-area-inset-*) 内边距留在安全区里，不会滑到
+                // 栏下面被遮住（侧栏是导航栏不是磨砂盖，内容在下面是
+                // 被遮住不是被模糊）。contentInset 是 .never，页面从
+                // 顶边开始，顶部的留白只由 CSS 的 env() 内边距给。
+                .ignoresSafeArea()
                 // Theme-colored nav bar: the bar follows Mori's own
                 // settings instead of one fixed color. NavBarTheme reads
                 // the palette (mori_accent), the glass level
