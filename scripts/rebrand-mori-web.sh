@@ -283,6 +283,7 @@ GLOBAL_PATTERNS = [
     ("a single Mori setting", "a single MagicDD setting", 0),
     ("already included in Mori", "already included in MagicDD", 0),
     ("Mori knows how to keep", "MagicDD knows how to keep", 0),
+    ("Mori PIN", "MagicDD PIN", 0),
     ("// Mori Scraper Engine Runtime Loader", "// MagicDD Scraper Engine Runtime Loader", 0),
 ]
 for old, new, minimum in GLOBAL_PATTERNS:
