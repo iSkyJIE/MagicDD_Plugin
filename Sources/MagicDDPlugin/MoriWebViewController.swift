@@ -128,6 +128,34 @@ public final class MoriWebViewController: CAPBridgeViewController {
     }
 
     // Switch-back reload: switching to another plugin and back often
+
+    /// Last laid-out size of this controller's view. The Duo changes the
+    /// container width when the user rotates, folds or unfolds (outer
+    /// portrait 466pt, outer landscape 678pt, inner portrait 626pt,
+    /// inner landscape 951pt), and the page's fluid layout (duo.css
+    /// .app-container max-width: 100% + the 550px/750px column
+    /// breakpoints) only adapts if the web view's layout viewport
+    /// follows the new size. A WKWebView hosted through
+    /// UIViewControllerRepresentable inside the host's TabView does not
+    /// always reflow the page when its bounds change, so the layout
+    /// stays stuck at the width the page first loaded at and the wider
+    /// forms show a narrow column with empty margins. On every real
+    /// size change, force the web view to lay out at the new bounds and
+    /// tell the page the viewport changed, so the CSS media queries
+    /// re-evaluate and the columns adapt. This never reloads the page,
+    /// so the user's place in the app is kept.
+    private var lastLayoutSize: CGSize = .zero
+
+    override public func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let size = view.bounds.size
+        guard size.width > 0, size.height > 0, size != lastLayoutSize else { return }
+        lastLayoutSize = size
+        guard let webView = webView else { return }
+        webView.scrollView.setNeedsLayout()
+        webView.scrollView.layoutIfNeeded()
+        webView.evaluateJavaScript("window.dispatchEvent(new Event('resize'));", completionHandler: nil)
+    }
     // leaves this web view blank. The Capacitor bridge already reloads
     // on web-content-process termination, but that does not cover every
     // blank state (a failed load, a discarded page, a view controller
