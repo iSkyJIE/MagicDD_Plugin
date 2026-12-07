@@ -234,7 +234,7 @@ public struct MoriWebView: UIViewControllerRepresentable {
         // redundant work. The #169 viewDidLayoutSubviews reflow stays
         // as a second trigger for resizes that come through UIKit.
         guard size.width > 0, size.height > 0 else { return }
-        let view = uiViewController.view
+        guard let view = uiViewController.view else { return }
         guard view.bounds.size != size else { return }
         view.frame = CGRect(origin: .zero, size: size)
         view.setNeedsLayout()
