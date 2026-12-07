@@ -430,6 +430,23 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
   right: env(safe-area-inset-right, 0px);
   bottom: env(safe-area-inset-bottom, 0px);
 }
+/* Classic Navigation Bar (Settings > Appearance > Classic Navigation
+   Bar): upstream pins the bottom nav to the viewport edges (left: 0;
+   right: 0; width: 100%), which puts its ends under the Duo native
+   side rail — the outer buttons get covered and the bar sits off-center
+   against the safe area. Inset it by the safe area on both sides so
+   the bar and its buttons stay visible and tappable. width: auto is
+   required: with left + right + width: 100% all set, the fixed element
+   would ignore right and overflow past the right edge by the left
+   inset. max-width: 500px (upstream) is kept, so the bar stays a
+   compact centered bar, now centered inside the safe area instead of
+   the full viewport. The bottom padding already accounts for the home
+   indicator via env(safe-area-inset-bottom). */
+body.nav-classic .bottom-nav {
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  width: auto;
+}
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
