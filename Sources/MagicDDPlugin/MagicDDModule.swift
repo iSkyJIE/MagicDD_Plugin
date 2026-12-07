@@ -112,15 +112,6 @@ private struct MagicDDRootView: View {
         GeometryReader { geo in
             NavigationStack {
                 MoriWebView(context: context, size: geo.size)
-                    // Size the representable explicitly from the
-                    // GeometryReader: SwiftUI's layout system is the
-                    // source of truth for the hosting view's frame, and
-                    // an explicit frame makes it resize the view
-                    // controller's view when the container changes
-                    // (fold/unfold/rotate) instead of leaving it at
-                    // the size it was created with. updateUIViewController
-                    // still forces the frame as a second trigger.
-                    .frame(width: geo.size.width, height: geo.size.height)
                 .toolbar {
                     if navigator.canGoBack {
                         ToolbarItem(placement: .cancellationAction) {
