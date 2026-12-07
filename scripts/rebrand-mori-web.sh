@@ -35,6 +35,14 @@
 #      more items, not by stretching the items. The HTML bottom nav is
 #      hidden at every width (the native toolbar is the menu; the HTML nav
 #      sits behind the host tab bar).
+#   4. Follow-system theme (MagicDD addition, not upstream): mori_theme
+#      gains a third value, "system", with a "Follow System" toggle in
+#      Settings > Appearance next to Dark Mode. The page resolves it
+#      through prefers-color-scheme and re-resolves live when the OS
+#      appearance changes; the resolved light/dark (never "system") is
+#      what goes to the native side. The label is added to all 11
+#      locales. Classic Navigation Bar safe-area rule also lives in
+#      duo.css (body.nav-classic .bottom-nav inset to the safe area).
 #
 # What is deliberately NOT touched (invisible, and renaming would break
 # the bridge): bundle.js internals (__MoriCoreScrapers, MoriMainBridge,
@@ -202,6 +210,37 @@ delete_div_block(html, 'data-target="settingsAbout"', "settings About menu item"
 delete_div_block(html, 'id="settingsAbout"', "#settingsAbout sub-page")
 delete_div_block(html, 'id="guideWaChannelBtn"', "guide WhatsApp channel item")
 
+# Follow-system theme toggle (MagicDD addition, not upstream): a
+# "systemThemeToggle" next to the dark-mode toggle in Settings >
+# Appearance, so the theme can follow the OS instead of being a manual
+# light/dark only. Inserted right before the Compact Mode item (which
+# follows Dark Mode), so it sits next to the theme controls. The icon
+# is a half-filled circle (half dark, half light).
+print("== index.html: follow-system theme toggle ==")
+FOLLOW_SYSTEM_ITEM = """              <!-- Follow System -->
+              <div class="settings-item">
+                <div class="item-label">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="currentColor"
+                  >
+                    <path
+                      d="M12 2a10 10 0 1 0 0 20V2z"
+                    />
+                  </svg>
+                  <span data-i18n="label-follow-system">Follow System</span>
+                </div>
+                <div class="toggle-switch">
+                  <input type="checkbox" id="systemThemeToggle" />
+                  <label for="systemThemeToggle"></label>
+                </div>
+              </div>
+"""
+replace(html, '              </div>\n              <!-- Compact Mode -->',
+        '              </div>\n' + FOLLOW_SYSTEM_ITEM + '              <!-- Compact Mode -->')
+
 # ------------------------------------------------------- capacitor.config.json
 cfg = root / "capacitor.config.json"
 print("== capacitor.config.json ==")
@@ -248,6 +287,40 @@ for path in locales:
 if wa_total < 30:
     fail(f"locales: only {wa_total} WhatsApp keys deleted, expected >=30")
 print(f"  {len(locales)} files: deleted WhatsApp i18n keys x{wa_total}")
+# "Follow System" theme label (MagicDD addition, not upstream): the new
+# systemThemeToggle in Settings > Appearance needs its label in every
+# locale. Inserted right after label-darkmode, which every locale has.
+FOLLOW_SYSTEM_LABELS = {
+    "ar": "اتباع النظام",
+    "ckb": "بەدوای سیستەم بکەوە",
+    "en": "Follow System",
+    "es": "Seguir el sistema",
+    "hi": "सिस्टम का पालन करें",
+    "id": "Ikuti Sistem",
+    "ja": "システムに従う",
+    "ko": "시스템 따르기",
+    "ru": "Следовать системе",
+    "tl": "Sundin ang System",
+    "zh": "跟随系统",
+}
+for path in locales:
+    stem = path.stem
+    if stem not in FOLLOW_SYSTEM_LABELS:
+        fail(f"{path}: no follow-system label for locale {stem}")
+        continue
+    s = read(path)
+    idx = s.find('"label-darkmode"')
+    if idx < 0:
+        fail(f"{path}: label-darkmode not found")
+        continue
+    eol = s.find("\n", idx)
+    if eol < 0:
+        fail(f"{path}: label-darkmode line has no newline")
+        continue
+    label = FOLLOW_SYSTEM_LABELS[stem]
+    s = s[:eol + 1] + f'  "label-follow-system": "{label}",\n' + s[eol + 1:]
+    write(path, s)
+print(f"  {len(locales)} files: added label-follow-system")
 
 # ------------------------------------------------- JS: global brand patterns
 # Folder defaults, filenames, user-agents and log tags use the same
@@ -323,6 +396,90 @@ replace(pub / "js" / "app.js",
 replace(pub / "js" / "app.js",
         "switchPage(activePages[currentIndex - 1]);",
         "/* swipe-to-switch disabled */")
+
+# Follow-system theme (MagicDD addition, not upstream): mori_theme gains
+# a third value, "system". The page only ever uses "light"/"dark" via
+# data-theme; "system" is resolved here through prefers-color-scheme
+# and re-resolved live when the OS appearance changes. The resolved
+# value (never "system") is what goes to the native side, so the native
+# nav bar always gets a real light/dark. While "system" is on, the
+# dark-mode toggle is disabled and mirrors the resolved theme.
+print("== js: follow-system theme ==")
+replace(pub / "js" / "modules" / "settings" / "appearance.js", """export function initAppearance() {
+  // 1. Theme initialization
+  const savedTheme = localStorage.getItem("mori_theme") || "light";
+  document.documentElement.setAttribute("data-theme", savedTheme);
+  if (darkModeToggle) darkModeToggle.checked = savedTheme === "dark";
+
+  darkModeToggle?.addEventListener("change", (e) => {
+    const theme = e.target.checked ? "dark" : "light";
+    switchInstant(() => {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("mori_theme", theme);
+      syncSettingToNative("mori_theme", theme);
+      applyColorAccent();
+    });
+    const lang = translations[currentLang] || translations.en;
+    showToast(
+      e.target.checked
+        ? lang["toast-darkmode-on"] || "Dark mode enabled"
+        : lang["toast-darkmode-off"] || "Light mode enabled",
+    );
+  });""", """export function initAppearance() {
+  // 1. Theme initialization. mori_theme is "light", "dark", or "system"
+  // (follow the OS). The page only ever uses "light"/"dark" via
+  // data-theme; "system" is resolved here through prefers-color-scheme
+  // and re-resolved live when the OS appearance changes. The resolved
+  // value (never "system") is what goes to the native side, so the
+  // native nav bar always gets a real light/dark.
+  const systemThemeToggle = document.getElementById("systemThemeToggle");
+  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const resolveTheme = () => {
+    const saved = localStorage.getItem("mori_theme") || "light";
+    if (saved === "system") return mediaDark.matches ? "dark" : "light";
+    return saved;
+  };
+  const applyTheme = (sync) => {
+    const theme = resolveTheme();
+    const following = localStorage.getItem("mori_theme") === "system";
+    document.documentElement.setAttribute("data-theme", theme);
+    if (darkModeToggle) {
+      darkModeToggle.checked = theme === "dark";
+      darkModeToggle.disabled = following;
+    }
+    if (systemThemeToggle) systemThemeToggle.checked = following;
+    if (sync) syncSettingToNative("mori_theme", theme);
+    applyColorAccent();
+  };
+  const setManualTheme = (theme) => {
+    localStorage.setItem("mori_theme", theme);
+    switchInstant(() => applyTheme(true));
+  };
+  applyTheme(false);
+  systemThemeToggle?.addEventListener("change", (e) => {
+    if (e.target.checked) {
+      localStorage.setItem("mori_theme", "system");
+      switchInstant(() => applyTheme(true));
+    } else {
+      setManualTheme(darkModeToggle?.checked ? "dark" : "light");
+    }
+  });
+  mediaDark.addEventListener("change", () => {
+    if (localStorage.getItem("mori_theme") === "system") {
+      switchInstant(() => applyTheme(true));
+    }
+  });
+
+  darkModeToggle?.addEventListener("change", (e) => {
+    const theme = e.target.checked ? "dark" : "light";
+    setManualTheme(theme);
+    const lang = translations[currentLang] || translations.en;
+    showToast(
+      e.target.checked
+        ? lang["toast-darkmode-on"] || "Dark mode enabled"
+        : lang["toast-darkmode-off"] || "Light mode enabled",
+    );
+  });""")
 
 # ------------------------------------------- Duo wide-screen CSS (css/duo.css)
 print("== css/duo.css: iPhone Duo unfolded screen ==")
