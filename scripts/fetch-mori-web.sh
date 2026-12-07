@@ -68,7 +68,7 @@ if ! grep -q "webDir" "$MORI_WEB/capacitor.config.json"; then
   exit 1
 fi
 
-# Sync the plugin version from upstream's package.json.
+# Sync the plugin version from upstream's package.json, plus a build number.
 # The plugin's version number is NOT part of Mori's web code — it lives in
 # three plugin metadata files (manifest.json, GnoixPlugin-Info.plist,
 # MagicDDModule.swift). Upstream bumps its version in package.json on
@@ -78,13 +78,27 @@ fi
 # The repo files are kept in sync by the upstream watch (it commits the
 # bump when upstream moves), but the build must not depend on that —
 # the artifact is the source of truth for what the user installs.
+#
+# The build number is appended as a fourth version part (e.g. 4.8.0.163):
+# the Gnoix host's built-in plugin updater compares versions numerically
+# and only offers an update when the remote version is HIGHER than the
+# installed one, so every build needs a version higher than the last.
+# Upstream's version alone does not change on most upstream commits
+# (it stayed 4.8.0 across 7 commits on 2026-12-06), so without the
+# build number the host would never see those builds as updates.
+# GITHUB_RUN_NUMBER is monotonic per workflow in CI; locally it falls
+# back to a UTC timestamp (also monotonic). The first three parts still
+# track upstream exactly, so the displayed version reads as
+# "<upstream> build <n>".
 UPSTREAM_VERSION="$(python3 -c "import json; print(json.load(open('${TOPDIR}package.json'))['version'])")"
 if [[ -z "$UPSTREAM_VERSION" ]]; then
   echo "error: could not read version from upstream package.json" >&2
   exit 1
 fi
-echo "==> Syncing plugin version to upstream $UPSTREAM_VERSION..."
-python3 - "$UPSTREAM_VERSION" <<'PYEOF'
+BUILD_NUM="${GITHUB_RUN_NUMBER:-$(date -u +%Y%m%d%H%M)}"
+BUILD_VERSION="${UPSTREAM_VERSION}.${BUILD_NUM}"
+echo "==> Syncing plugin version to build $BUILD_VERSION (upstream $UPSTREAM_VERSION)..."
+python3 - "$BUILD_VERSION" <<'PYEOF'
 import json, re, sys
 ver = sys.argv[1]
 # manifest.json (compact single-line JSON; preserve key order + format)
@@ -125,3 +139,4 @@ echo "  public/: $(find "$MORI_WEB/public" -type f | wc -l | tr -d ' ') files, $
 echo "  bundle.js: $(wc -c < "$BUNDLE" | tr -d ' ') bytes, sha256 $(shasum -a 256 "$BUNDLE" | cut -d' ' -f1)"
 echo "  capacitor.config.json: $(cat "$MORI_WEB/capacitor.config.json" | tr -d '\n' | head -c 200)"
 echo "  upstream version: $UPSTREAM_VERSION"
+echo "  build version: $BUILD_VERSION"
