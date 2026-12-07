@@ -156,6 +156,26 @@ public final class MoriWebViewController: CAPBridgeViewController {
         webView.scrollView.layoutIfNeeded()
         webView.evaluateJavaScript("window.dispatchEvent(new Event('resize'));", completionHandler: nil)
     }
+
+    /// Rotation / fold / unfold: the system calls this with the size
+    /// the view is transitioning TO, which is the one reliable hook
+    /// that fires on every form change whether or not SwiftUI's
+    /// update cycle runs. Force the web view to that size here (it is
+    /// the size the system is moving to, so this does not fight the
+    /// transition) and reflow the page once the transition completes,
+    /// so the layout viewport follows the new form instead of staying
+    /// at the width the page first loaded at.
+    override public func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+        super.viewWillTransition(to: size, with: coordinator)
+        guard size.width > 0, size.height > 0 else { return }
+        guard let webView = webView else { return }
+        webView.frame = CGRect(origin: .zero, size: size)
+        coordinator.animate(alongsideTransition: nil) { _ in
+            webView.scrollView.setNeedsLayout()
+            webView.scrollView.layoutIfNeeded()
+            webView.evaluateJavaScript("window.dispatchEvent(new Event('resize'));", completionHandler: nil)
+        }
+    }
     // leaves this web view blank. The Capacitor bridge already reloads
     // on web-content-process termination, but that does not cover every
     // blank state (a failed load, a discarded page, a view controller
