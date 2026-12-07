@@ -573,7 +573,7 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
   left: calc(20px + env(safe-area-inset-left, 0px));
 }
 .download-bubble-container {
-  left: calc(16px + env(safe-area-inset-left, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px)) !important;
 }
 /* Modals (first-run user guide, result dialogs): upstream pins the
    overlay to the full viewport (top/left/right/bottom 0), so the dimmed
@@ -595,14 +595,16 @@ duo_css = """/* MagicDD — dynamic width. The web app uses the width it is give
    the bar and its buttons stay visible and tappable. width: auto is
    required: with left + right + width: 100% all set, the fixed element
    would ignore right and overflow past the right edge by the left
-   inset. max-width: 500px (upstream) is kept, so the bar stays a
-   compact centered bar, now centered inside the safe area instead of
-   the full viewport. The bottom padding already accounts for the home
-   indicator via env(safe-area-inset-bottom). */
+   inset. max-width: 500px (upstream) is removed: on Duo's wide forms
+   a 500px cap leaves a narrow strip in the middle of the screen
+   instead of a bar that spans the safe area. The bottom padding
+   already accounts for the home indicator via
+   env(safe-area-inset-bottom). */
 body.nav-classic .bottom-nav {
   left: env(safe-area-inset-left, 0px);
   right: env(safe-area-inset-right, 0px);
   width: auto;
+  max-width: none;
 }
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
