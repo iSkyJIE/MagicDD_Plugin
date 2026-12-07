@@ -92,8 +92,26 @@ private struct MagicDDRootView: View {
     @ObservedObject private var navigator = MoriWebNavigator.shared
 
     var body: some View {
-        NavigationStack {
-            MoriWebView(context: context)
+        // GeometryReader makes the container size an explicit input to
+        // the web view. #169 tried to reflow from
+        // viewDidLayoutSubviews, but that never fired with a new size:
+        // SwiftUI does not reliably resize a
+        // UIViewControllerRepresentable's view when the Duo folds,
+        // unfolds or rotates, so the WKWebView's bounds stayed at the
+        // width the page first loaded at (outer portrait) and the
+        // layout viewport never updated — the page, the classic nav
+        // bar and the floating buttons all stayed stuck at the narrow
+        // width on every wider form. With the size as an input,
+        // SwiftUI calls updateUIViewController whenever it changes,
+        // and the controller's view is forced to the container size,
+        // so the viewport follows and the CSS media queries
+        // re-evaluate. The reader itself ignores the safe area, so
+        // geo.size is the full container size (the web view's
+        // background must still extend under the bars; the content
+        // stays in the safe area via CSS env()).
+        GeometryReader { geo in
+            NavigationStack {
+                MoriWebView(context: context, size: geo.size)
                 .toolbar {
                     if navigator.canGoBack {
                         ToolbarItem(placement: .cancellationAction) {
@@ -176,6 +194,8 @@ private struct MagicDDRootView: View {
             Color(red: 1.0, green: 251.0 / 255.0, blue: 242.0 / 255.0)
                 .ignoresSafeArea()
         )
+        }
+        .ignoresSafeArea()
     }
 }
 
@@ -187,9 +207,16 @@ private struct MagicDDRootView: View {
 
 public struct MoriWebView: UIViewControllerRepresentable {
     let context: GnoixModuleContext
+    /// Container size from the GeometryReader in MagicDDRootView.
+    /// Making it an input is the point: SwiftUI calls
+    /// updateUIViewController whenever it changes (fold/unfold/
+    /// rotate), which is the only reliable hook to resize the
+    /// controller's view.
+    let size: CGSize
 
-    public init(context: GnoixModuleContext) {
+    public init(context: GnoixModuleContext, size: CGSize) {
         self.context = context
+        self.size = size
     }
 
     public func makeUIViewController(context: Context) -> MoriWebViewController {
@@ -197,6 +224,20 @@ public struct MoriWebView: UIViewControllerRepresentable {
     }
 
     public func updateUIViewController(_ uiViewController: MoriWebViewController, context: Context) {
-        // Nothing to update: the web app owns its own state.
+        // Force the controller's view (the WKWebView) to the container
+        // size. SwiftUI does not reliably resize a
+        // UIViewControllerRepresentable's view on its own, so without
+        // this the web view keeps the bounds it was created with and
+        // the layout viewport stays at the first-loaded width. The
+        // frame set here IS the size SwiftUI computed for this view,
+        // so it does not fight the layout system; the guard skips
+        // redundant work. The #169 viewDidLayoutSubviews reflow stays
+        // as a second trigger for resizes that come through UIKit.
+        guard size.width > 0, size.height > 0 else { return }
+        let view = uiViewController.view
+        guard view.bounds.size != size else { return }
+        view.frame = CGRect(origin: .zero, size: size)
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
     }
 }
