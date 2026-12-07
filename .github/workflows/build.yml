@@ -258,39 +258,14 @@ jobs:
             gh release create latest --title "Latest build" \
               --notes "Rolling build of MagicDD from the latest upstream Mori. Rebuilt automatically; the plugin version follows upstream."
           gh release upload latest build/MagicDD.zip --clobber
-      - name: Publish versioned release
-        # Create a versioned release so the Gnoix host's built-in plugin
-        # updater (PluginUpdateService) can offer the new build inside
-        # the container: the host reads the manifest's updateURL
-        # (releases/latest API), takes the tag as the version and the
-        # .zip asset as the download, and compares versions numerically.
-        # The tag is v<version> where <version> is the build version
-        # from manifest.json (upstream version + run number, e.g.
-        # 4.8.0.163), so every build is numerically newer than the
-        # installed one. Only on main (never on PRs).
-        # A scheduled build that picked up no new upstream code skips
-        # the release: otherwise the host would offer a daily "update"
-        # for identical code. The skip is detected by comparing the
-        # current upstream HEAD with the one recorded in the latest
-        # versioned release's notes; push/dispatch builds always
-        # publish (the repo changed, so the code is new). Every guard
-        # failure defaults to publishing — never skip on an error.
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
-          UPSTREAM_HEAD=$(git ls-remote https://github.com/coflyn/Mori.git HEAD | cut -f1 || true)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ -n "$UPSTREAM_HEAD" ]; then
-            LATEST_TAG=$(gh release list --limit 20 --json tagName --jq '.[].tagName' 2>/dev/null | grep -v '^latest$' | head -n 1 || true)
-            if [ -n "$LATEST_TAG" ]; then
-              NOTES=$(gh release view "$LATEST_TAG" --json body --jq .body 2>/dev/null || true)
-              if echo "$NOTES" | grep -q "Upstream: $UPSTREAM_HEAD"; then
-                echo "Upstream unchanged ($UPSTREAM_HEAD); scheduled build — skipping versioned release."
-                exit 0
-              fi
-            fi
-          fi
-          gh release create "v$VERSION" build/MagicDD.zip \
-            --title "MagicDD $VERSION" \
-            --notes "MagicDD $VERSION. Built from upstream Mori main. Upstream: $UPSTREAM_HEAD"
+      # NOTE: versioned releases (v<version>, the ones the Gnoix host's
+      # built-in plugin updater reads) are NOT created by CI anymore.
+      # Every build used to publish one automatically, so untested builds
+      # showed up as updates in the container. Now a versioned release
+      # is created manually, only after the user has tested the build
+      # on a real device and confirmed it is good: create the release
+      # tagged v<version> (the build version from manifest.json, e.g.
+      # 4.8.0.167) with build/MagicDD.zip as the asset. The host reads
+      # releases/latest, so the newest versioned release is what it
+      # offers; the rolling "latest" release above is only a download
+      # source and its tag "latest" never parses as a newer version.
