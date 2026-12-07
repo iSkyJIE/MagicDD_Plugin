@@ -102,9 +102,13 @@ final class MoriBridgeManager: NSObject, WKScriptMessageHandler {
     func readThemeSettings(from webView: WKWebView) {
         let js = """
         (function() {
+          var theme = localStorage.getItem('mori_theme') || 'light';
+          if (theme === 'system') {
+            theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          }
           return JSON.stringify({
             accent: localStorage.getItem('mori_accent') || 'default',
-            theme: localStorage.getItem('mori_theme') || 'light',
+            theme: theme,
             glass: localStorage.getItem('mori_glassmorphism') || 'subtle'
           });
         })()
