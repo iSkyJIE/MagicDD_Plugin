@@ -78,6 +78,10 @@ jobs:
           # fails with "Unable to open base configuration reference file"
           # (Gnoix_Plugin run #30, exit code 65). Podfile.lock pins the versions.
           cd Gnoix
+          # cdn.jsdelivr.net (CocoaPods trunk CDN) DNS fails on the runner
+          # (builds #181/#182, 2026-12-12); use the official git spec repo
+          # instead. Runner-only change; the host repo is untouched.
+          printf "source 'https://github.com/CocoaPods/Specs.git'\n" | cat - Podfile > Podfile.tmp && mv Podfile.tmp Podfile
           pod install
       - name: Add shared scheme for GnoixPluginKit
         run: |
