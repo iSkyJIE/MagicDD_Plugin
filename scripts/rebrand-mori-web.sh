@@ -140,7 +140,10 @@ def delete_line_range(path, start_sub, end_sub, label):
     p = pathlib.Path(path)
     lines = read(p).splitlines(keepends=True)
     start = next((i for i, l in enumerate(lines) if start_sub in l), None)
-    end = next((i for i, l in enumerate(lines) if end_sub in l), None)
+    # end_sub None means delete through end of file (upstream removed the
+    # trailing test-trigger block; the listeners now run to EOF).
+    end = len(lines) if end_sub is None else next(
+        (i for i, l in enumerate(lines) if end_sub in l), None)
     if start is None:
         fail(f"{path}: start marker not found: {start_sub}")
         return
@@ -376,7 +379,7 @@ delete_brace_block(pub / "js" / "modules" / "update.js",
                    "export async function autoCheckUpdate() {", "autoCheckUpdate()")
 delete_line_range(pub / "js" / "modules" / "update.js",
                   'checkUpdateBtn?.addEventListener("click", checkUpdate);',
-                  "// Test trigger for development/testing popup",
+                  None,
                   "update/about/share listeners")
 delete_line_range(pub / "js" / "modules" / "settings" / "language.js",
                   "// 4. Report Bug & Request Feature",
