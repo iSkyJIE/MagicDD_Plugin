@@ -609,6 +609,20 @@ body.nav-classic .bottom-nav {
   width: auto;
   max-width: none;
 }
+/* Liquid glass classic navbar: upstream turns the bar into a floating
+   capsule pinned 12px from the viewport edges with a 476px cap
+   (liquid.css, higher specificity than the classic rule above, so it
+   wins). On Duo a flat 12px puts the capsule under the native side
+   rail, outside the safe area, and the cap leaves a narrow pill on
+   the wide forms. Keep the 12px float margin but add the safe-area
+   inset on each side, and drop the cap so the capsule spans the safe
+   area like the classic bar. The bottom offset already includes
+   env(safe-area-inset-bottom) upstream. */
+html body.glass-liquid.nav-classic .bottom-nav {
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  max-width: none;
+}
 """
 (pub / "css" / "duo.css").write_text(duo_css, encoding="utf-8")
 style = pub / "css" / "style.css"
