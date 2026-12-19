@@ -13,5 +13,8 @@
     "@capacitor/network": "7.0.4",
     "@capacitor/share": "7.0.4",
     "@capgo/capacitor-native-biometric": "7.6.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
