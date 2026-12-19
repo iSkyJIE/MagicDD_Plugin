@@ -105,7 +105,8 @@ def replace_many(paths, old, new, minimum=1):
         total += s.count(old)
         write(path, s.replace(old, new))
     if total < minimum:
-        fail(f"{paths[0].parent}: {old!r} found {total} times total, need >={minimum}")
+        where = paths[0].parent if paths else "(no files)"
+        fail(f"{where}: {old!r} found {total} times total, need >={minimum}")
         return
     print(f"  {len(paths)} files: {old!r} -> {new!r} x{total}")
 
@@ -198,7 +199,6 @@ def delete_lines_containing(path, sub, expected, label):
 html = pub / "index.html"
 print("== index.html: brand ==")
 replace(html, "<title>Mori</title>", "<title>魔力</title>")
-replace(html, 'content="Mori"', 'content="魔力"')
 replace(html, ">Mori</h1>", ">魔力</h1>")
 replace(html, "Media saved in your Mori folders", "Media saved in your MagicDD folders")
 replace(html, "No media found in your Mori folders yet.", "No media found in your MagicDD folders yet.")
@@ -206,7 +206,7 @@ replace(html, "/Download/Mori/Music", "/Download/MagicDD/Music")
 replace(html, "/Download/Mori", "/Download/MagicDD")
 # og:image / favicon point at assets/icon.png, which does not exist in
 # public/ (dead 404s in the plugin) — drop the references.
-delete_lines_containing(html, "assets/icon.png", 2, "dead icon references")
+delete_lines_containing(html, "assets/icon.png", 1, "dead icon references")
 
 print("== index.html: delete About & Help + guide channel ==")
 delete_div_block(html, 'data-target="settingsAbout"', "settings About menu item")
@@ -249,22 +249,24 @@ cfg = root / "capacitor.config.json"
 print("== capacitor.config.json ==")
 replace(cfg, '"com.mori.downloader"', '"com.magicdd.app"')
 replace(cfg, '"appName": "Mori"', '"appName": "魔力"')
+# Upstream bundles the web app into www/ (webDir); we stage that bundle
+# as MoriWeb/public, the layout the plugin ships, so repoint webDir.
+replace(cfg, '"webDir": "www"', '"webDir": "public"', minimum=0)
 
 # ------------------------------------------------------------------ share.html
 share = pub / "share.html"
 print("== share.html ==")
 replace(share, "<title>Mori – Quick Save</title>", "<title>MagicDD – Quick Save</title>")
 replace(share, "Mori Quick Save", "MagicDD Quick Save")
-replace(share, "using Mori design tokens", "using MagicDD design tokens")
 
 # ------------------------------------------------------------------------ CSS
 css_files = sorted((pub / "css").glob("*.css"))
 print("== css: watermarks + comments ==")
 replace_many(css_files, 'content: "MORI"', 'content: "魔力"', minimum=5)
-replace_many(css_files, "Mori", "MagicDD", minimum=4)
+replace_many(css_files, "Mori", "MagicDD", minimum=0)
 
 # ------------------------------------------------------------- i18n (11 locales)
-locales = sorted((pub / "js" / "i18n" / "locales").glob("*.js"))
+locales = sorted((pub / "js" / "i18n" / "locales").glob("*.ts"))
 print("== i18n locales ==")
 replace_many(locales, "https://github.com/coflyn/Mori", "https://github.com/iSkyJIE/MagicDD_Plugin", minimum=11)
 replace_many(locales, "Coflyn", "iSkyJIE", minimum=0)
@@ -382,8 +384,8 @@ delete_line_range(pub / "js" / "modules" / "update.js",
                   None,
                   "update/about/share listeners")
 delete_line_range(pub / "js" / "modules" / "settings" / "language.js",
-                  "// 4. Report Bug & Request Feature",
-                  "// 6. Close dropdowns when clicking outside",
+                  "// Report bug and request feature (WhatsApp or GitHub issue)",
+                  "// Close dropdowns when clicking outside",
                   "openFeedbackDialog + reportBug/requestFeature/waChannel listeners")
 delete_lines_containing(pub / "js" / "modules" / "settings" / "language.js",
                         "reportBugBtn,", 1, "dead reportBugBtn import")
@@ -409,7 +411,7 @@ replace(pub / "js" / "app.js",
 # dark-mode toggle is disabled and mirrors the resolved theme.
 print("== js: follow-system theme ==")
 replace(pub / "js" / "modules" / "settings" / "appearance.js", """export function initAppearance() {
-  // 1. Theme initialization
+  // Theme
   const savedTheme = localStorage.getItem("mori_theme") || "light";
   document.documentElement.setAttribute("data-theme", savedTheme);
   if (darkModeToggle) darkModeToggle.checked = savedTheme === "dark";
@@ -675,6 +677,8 @@ if '"appName": "魔力"' not in cfg_text:
     fail("capacitor.config.json: appName not rebranded")
 if '"com.magicdd.app"' not in cfg_text:
     fail("capacitor.config.json: appId not rebranded")
+if '"webDir": "public"' not in cfg_text:
+    fail("capacitor.config.json: webDir is not public")
 if not (pub / "css" / "duo.css").exists():
     fail("css/duo.css missing")
 if '@import "./duo.css";' not in read(pub / "css" / "style.css"):
@@ -688,6 +692,78 @@ if failures:
 print("\nRebrand OK: MagicDD branding, no contact/about pages, Duo CSS added.")
 PYEOF
 
+# Bundle the rebranded source the way upstream does (scripts/build-web.mjs
+# in coflyn/Mori): index.html loads dist/app.js and the locales are
+# TypeScript, so the source tree no longer runs as-is. Assemble the
+# shipped root — public/ minus the JS source, keeping the runtime JS
+# loaded by path (js/vendor/, js/scrapers/bundle.js) — esbuild the two
+# entry points into dist/, then stage the result as MoriWeb/public, the
+# layout the plugin has always shipped. esbuild is a pinned
+# devDependency (package.json); CI's npm ci installs it.
+echo
+echo "== bundling web app (esbuild) =="
+if [[ ! -x node_modules/.bin/esbuild ]]; then
+  echo "error: node_modules/.bin/esbuild missing — run 'npm ci' first" >&2
+  exit 1
+fi
+OUT="$MORI_WEB/www-out"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+python3 - "$MORI_WEB/public" "$OUT" <<'PYEOF'
+import pathlib
+import shutil
+import sys
+
+src = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+# JS loaded by path at runtime rather than imported, so it ships as is
+# (same keep-list as upstream build-web.mjs).
+RUNTIME_JS = ("js/vendor/", "js/scrapers/bundle.js")
+for p in sorted(src.rglob("*")):
+    if p.is_dir():
+        continue
+    rel = p.relative_to(src).as_posix()
+    if rel.startswith("dist/") or rel.endswith(".DS_Store"):
+        continue
+    if rel.startswith("js/") and not rel.startswith(RUNTIME_JS):
+        continue
+    dest = out / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(p, dest)
+print(f"  assembled shipped root: {sum(1 for _ in out.rglob('*') if _.is_file())} files before bundling")
+PYEOF
+node_modules/.bin/esbuild "$MORI_WEB/public/js/app.js" "$MORI_WEB/public/js/share.js" \
+  --bundle --splitting --format=esm --minify --target=es2020 \
+  --outdir="$OUT/dist"
+rm -rf "$MORI_WEB/public"
+mv "$OUT" "$MORI_WEB/public"
+
+# Post-bundle checks: the shipped root must be the bundled app, branded,
+# with the runtime scraper bundle and Duo CSS, and no contact residue.
+for f in index.html dist/app.js dist/share.js js/scrapers/bundle.js css/duo.css; do
+  if [[ ! -s "$MORI_WEB/public/$f" ]]; then
+    echo "error: bundled $MORI_WEB/public/$f missing or empty" >&2
+    exit 1
+  fi
+done
+grep -q "<title>魔力</title>" "$MORI_WEB/public/index.html" || {
+  echo "error: bundled index.html lost the MagicDD title" >&2; exit 1; }
+grep -q "dist/app.js" "$MORI_WEB/public/index.html" || {
+  echo "error: bundled index.html does not load dist/app.js" >&2; exit 1; }
+if [[ -d "$MORI_WEB/public/js/modules" ]]; then
+  echo "error: JS source leaked into the shipped root" >&2
+  exit 1
+fi
+if grep -rIlF --exclude=bundle.js -e coflyn -e "wa.me" -e whatsapp \
+     -e 6285194858996 "$MORI_WEB/public" | grep -q .; then
+  echo "error: contact residue in bundled output:" >&2
+  grep -rIlF --exclude=bundle.js -e coflyn -e "wa.me" -e whatsapp \
+    -e 6285194858996 "$MORI_WEB/public" >&2
+  exit 1
+fi
+echo "  bundled: $(find "$MORI_WEB/public" -type f | wc -l | tr -d ' ') files shipped"
+
 echo
 echo "Done: $MORI_WEB is now branded MagicDD, contact/about pages removed,"
-echo "and iPhone Duo wide-screen CSS added (see css/duo.css)."
+echo "iPhone Duo wide-screen CSS added (see css/duo.css), and the web app"
+echo "bundled into $MORI_WEB/public (dist/app.js + runtime JS)."

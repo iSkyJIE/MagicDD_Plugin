@@ -2,10 +2,12 @@
 # Fetch Mori's real web app (public/) + capacitor.config.json from upstream
 # main and stage them under MoriWeb/ for the Xcode build.
 #
-# Mori's UI is plain HTML/CSS/JS (no build step): index.html loads a single
-# module script (js/app.js) and Capacitor injects capacitor.js at runtime.
-# The plugin hosts these exact files in a WKWebView via Capacitor iOS, so
-# the interface and every feature are Mori itself — not a re-drawn imitation.
+# Mori's UI is HTML/CSS/JS modules with TypeScript locales; upstream
+# bundles it into www/ with esbuild (index.html loads dist/app.js).
+# This script stages the source; rebrand-mori-web.sh brands it and then
+# bundles it the same way. The plugin hosts the result in a WKWebView
+# via Capacitor iOS, so the interface and every feature are Mori itself
+# — not a re-drawn imitation.
 #
 # The web files are NOT committed to this repo (3.9 MB across ~100 files;
 # the repo is maintained through the GitHub web editor). CI runs this script
@@ -52,6 +54,10 @@ cp "${TOPDIR}capacitor.config.json" "$MORI_WEB/capacitor.config.json"
 # Capacitor config the bridge reads.
 if [[ ! -f "$MORI_WEB/public/index.html" ]]; then
   echo "error: MoriWeb/public/index.html missing after extract" >&2
+  exit 1
+fi
+if ! grep -q "dist/app.js" "$MORI_WEB/public/index.html"; then
+  echo "error: index.html does not load dist/app.js — upstream web layout changed again" >&2
   exit 1
 fi
 BUNDLE="$MORI_WEB/public/js/scrapers/bundle.js"
