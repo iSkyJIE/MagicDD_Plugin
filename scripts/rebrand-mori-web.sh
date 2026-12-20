@@ -334,7 +334,8 @@ print(f"  {len(locales)} files: added label-follow-system")
 # (except bundle.js) catches them all; the patterns are exact quoted or
 # path-shaped strings, so bridge identifiers (MoriMainBridge etc.) can
 # never match. Order matters: "Download/Mori" before "Mori/Music".
-js_files = [p for p in (pub / "js").rglob("*.js") if p.name != "bundle.js"]
+js_files = [p for p in (pub / "js").rglob("*.ts") if p.name != "global.d.ts"]
+js_files += [p for p in (pub / "js").rglob("*.js") if p.name != "bundle.js"]
 print("== js: global brand patterns ==")
 GLOBAL_PATTERNS = [
     ("Download/Mori", "Download/MagicDD", 1),
@@ -368,37 +369,37 @@ for old, new, minimum in GLOBAL_PATTERNS:
     replace_many(js_files, old, new, minimum=minimum)
 
 print("== js: one-off brand strings ==")
-replace(pub / "js" / "modules" / "authManager.js", '"Mori Privacy Lock"', '"MagicDD Privacy Lock"')
+replace(pub / "js" / "modules" / "authManager.ts", '"Mori Privacy Lock"', '"MagicDD Privacy Lock"')
 # Dead update-check constants (checkUpdate has no caller after the listener
 # deletion below) — repoint them at this repo so no upstream URL remains.
 # UPDATE_CHECK_URL / REPO_URL are template literals built from GITHUB_REPO,
 # so one replacement covers all three.
-replace(pub / "js" / "modules" / "core.js", "coflyn/Mori", "iSkyJIE/MagicDD_Plugin")
+replace(pub / "js" / "modules" / "core.ts", "coflyn/Mori", "iSkyJIE/MagicDD_Plugin")
 
 # ------------------------------------------------------- JS: delete about code
 print("== js: delete about/contact code ==")
-delete_brace_block(pub / "js" / "modules" / "update.js",
+delete_brace_block(pub / "js" / "modules" / "update.ts",
                    "export async function autoCheckUpdate() {", "autoCheckUpdate()")
-delete_line_range(pub / "js" / "modules" / "update.js",
+delete_line_range(pub / "js" / "modules" / "update.ts",
                   'checkUpdateBtn?.addEventListener("click", checkUpdate);',
                   None,
                   "update/about/share listeners")
-delete_line_range(pub / "js" / "modules" / "settings" / "language.js",
+delete_line_range(pub / "js" / "modules" / "settings" / "language.ts",
                   "// Report bug and request feature (WhatsApp or GitHub issue)",
                   "// Close dropdowns when clicking outside",
                   "openFeedbackDialog + reportBug/requestFeature/waChannel listeners")
-delete_lines_containing(pub / "js" / "modules" / "settings" / "language.js",
+delete_lines_containing(pub / "js" / "modules" / "settings" / "language.ts",
                         "reportBugBtn,", 1, "dead reportBugBtn import")
-delete_brace_block(pub / "js" / "app.js",
+delete_brace_block(pub / "js" / "app.ts",
                    'getElementById("guideWaChannelBtn")', "guide channel listener")
 
 # Swipe-to-switch pages OFF: Mori's app.js has a document-level
 # touchend handler that switches pages on a horizontal swipe. The user
 # asked for it to be off. Both switchPage calls are unique in app.js.
-replace(pub / "js" / "app.js",
+replace(pub / "js" / "app.ts",
         "switchPage(activePages[currentIndex + 1]);",
         "/* swipe-to-switch disabled */")
-replace(pub / "js" / "app.js",
+replace(pub / "js" / "app.ts",
         "switchPage(activePages[currentIndex - 1]);",
         "/* swipe-to-switch disabled */")
 
@@ -410,14 +411,14 @@ replace(pub / "js" / "app.js",
 # nav bar always gets a real light/dark. While "system" is on, the
 # dark-mode toggle is disabled and mirrors the resolved theme.
 print("== js: follow-system theme ==")
-replace(pub / "js" / "modules" / "settings" / "appearance.js", """export function initAppearance() {
+replace(pub / "js" / "modules" / "settings" / "appearance.ts", """export function initAppearance() {
   // Theme
   const savedTheme = localStorage.getItem("mori_theme") || "light";
   document.documentElement.setAttribute("data-theme", savedTheme);
   if (darkModeToggle) darkModeToggle.checked = savedTheme === "dark";
 
   darkModeToggle?.addEventListener("change", (e) => {
-    const theme = e.target.checked ? "dark" : "light";
+    const theme = (e as CheckboxEvent).target.checked ? "dark" : "light";
     switchInstant(() => {
       document.documentElement.setAttribute("data-theme", theme);
       localStorage.setItem("mori_theme", theme);
@@ -426,7 +427,7 @@ replace(pub / "js" / "modules" / "settings" / "appearance.js", """export functio
     });
     const lang = translations[currentLang] || translations.en;
     showToast(
-      e.target.checked
+      (e as CheckboxEvent).target.checked
         ? lang["toast-darkmode-on"] || "Dark mode enabled"
         : lang["toast-darkmode-off"] || "Light mode enabled",
     );
@@ -462,7 +463,7 @@ replace(pub / "js" / "modules" / "settings" / "appearance.js", """export functio
   };
   applyTheme(false);
   systemThemeToggle?.addEventListener("change", (e) => {
-    if (e.target.checked) {
+    if ((e as CheckboxEvent).target.checked) {
       localStorage.setItem("mori_theme", "system");
       switchInstant(() => applyTheme(true));
     } else {
@@ -476,11 +477,11 @@ replace(pub / "js" / "modules" / "settings" / "appearance.js", """export functio
   });
 
   darkModeToggle?.addEventListener("change", (e) => {
-    const theme = e.target.checked ? "dark" : "light";
+    const theme = (e as CheckboxEvent).target.checked ? "dark" : "light";
     setManualTheme(theme);
     const lang = translations[currentLang] || translations.en;
     showToast(
-      e.target.checked
+      (e as CheckboxEvent).target.checked
         ? lang["toast-darkmode-on"] || "Dark mode enabled"
         : lang["toast-darkmode-off"] || "Light mode enabled",
     );
@@ -732,7 +733,7 @@ for p in sorted(src.rglob("*")):
     shutil.copy2(p, dest)
 print(f"  assembled shipped root: {sum(1 for _ in out.rglob('*') if _.is_file())} files before bundling")
 PYEOF
-node_modules/.bin/esbuild "$MORI_WEB/public/js/app.js" "$MORI_WEB/public/js/share.js" \
+node_modules/.bin/esbuild "$MORI_WEB/public/js/app.ts" "$MORI_WEB/public/js/share.ts" \
   --bundle --splitting --format=esm --minify --target=es2020 \
   --outdir="$OUT/dist"
 rm -rf "$MORI_WEB/public"
