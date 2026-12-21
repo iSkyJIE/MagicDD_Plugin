@@ -212,6 +212,9 @@ print("== index.html: delete About & Help + guide channel ==")
 delete_div_block(html, 'data-target="settingsAbout"', "settings About menu item")
 delete_div_block(html, 'id="settingsAbout"', "#settingsAbout sub-page")
 delete_div_block(html, 'id="guideWaChannelBtn"', "guide WhatsApp channel item")
+# The icon sprite keeps a WhatsApp symbol definition; with both channel
+# items deleted nothing references it — contact residue, drop it too.
+delete_lines_containing(html, 'id="i-whatsapp"', 1, "WhatsApp icon symbol")
 
 # Follow-system theme toggle (MagicDD addition, not upstream): a
 # "systemThemeToggle" next to the dark-mode toggle in Settings >
