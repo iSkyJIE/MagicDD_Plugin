@@ -265,7 +265,7 @@ replace(share, "Mori Quick Save", "MagicDD Quick Save")
 # ------------------------------------------------------------------------ CSS
 css_files = sorted((pub / "css").glob("*.css"))
 print("== css: watermarks + comments ==")
-replace_many(css_files, 'content: "MORI"', 'content: "魔力"', minimum=5)
+replace_many(css_files, 'content: "MORI"', 'content: "魔力"', minimum=4)
 replace_many(css_files, "Mori", "MagicDD", minimum=0)
 
 # ------------------------------------------------------------- i18n (11 locales)
@@ -378,6 +378,10 @@ replace(pub / "js" / "modules" / "authManager.ts", '"Mori Privacy Lock"', '"Magi
 # UPDATE_CHECK_URL / REPO_URL are template literals built from GITHUB_REPO,
 # so one replacement covers all three.
 replace(pub / "js" / "modules" / "core.ts", "coflyn/Mori", "iSkyJIE/MagicDD_Plugin")
+# New upstream comment naming Mori (history.ts, 4.10.0).
+replace(pub / "js" / "modules" / "history.ts",
+        "files Mori cannot check are left out",
+        "files MagicDD cannot check are left out")
 
 # ------------------------------------------------------- JS: delete about code
 print("== js: delete about/contact code ==")
